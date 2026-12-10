@@ -285,6 +285,18 @@ class TestAcquisitionSegments(unittest.TestCase):
         segments, _ = _acquisition_segments(first, last, reasons, mtimes)
         self.assertEqual(len(segments), 2)
 
+    def test_a_file_written_late_does_not_split_the_run(self):
+        # as on the NL11 run of 2026-08-28: one file written 44 s late,
+        # the next one on time again
+        first, last, reasons, mtimes = self._run([10**11])
+        mtimes = mtimes.copy()
+        mtimes[4] += 44.0
+        segments, left_out = _acquisition_segments(
+            first, last, reasons, mtimes
+        )
+        self.assertEqual(len(segments), 1)
+        self.assertEqual(left_out.size, 0)
+
     def test_name_blocks_are_never_merged(self):
         first = np.array([0, 10**9, 2 * 10**9, 3 * 10**9], dtype=np.int64)
         last = first + 10**8

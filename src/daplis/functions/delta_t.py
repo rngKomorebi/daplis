@@ -1985,6 +1985,10 @@ _TIMESTAMPS_MAX = 8192
 # How often the peak test is allowed to fire on data with no peak in
 # them at all, over a whole search
 _PEAK_FALSE_ALARM = 1e-3
+# How far (s) the file times of one acquisition may stray from its
+# counter: files are sometimes written late, by up to 44 s on the NL11
+# run of 2026-08-28, and a restarted counter is off by far more
+_FILE_TIME_SLACK_S = 120.0
 
 
 def _significance_needed(bins: int, false_alarm=_PEAK_FALSE_ALARM):
@@ -2276,8 +2280,9 @@ def _acquisition_segments(
     acquisition started right after a long one has lower ticks
     throughout, and nothing in the ticks alone says the counter
     restarted in between. The file times are an independent clock, and
-    within one counter the time from one file to the next has to agree
-    with the ticks, so a stretch is cut where the two disagree. File
+    within one counter the file time minus the counter time stays the
+    same, apart from files written late; a stretch is cut where it moves
+    by more than '_FILE_TIME_SLACK_S'. File
     times that are plainly not acquisition times - files that were
     copied, so that a whole board's worth of them spans minutes while
     the counter spans hours - are ignored instead.
@@ -2333,11 +2338,20 @@ def _acquisition_segments(
         )
         use_times = clock_span > 0.5 * acquired
 
+    # Within one counter, the file time minus the counter time of the
+    # file's last cycle is the same for every file, up to how late the
+    # file was written. It is compared with the whole stretch rather
+    # than with the previous file: a file written late (seen up to 44 s,
+    # while the next one is written on time again) does not move that
+    # difference for the files after it, so it must not cut the stretch.
+    if use_times:
+        clock_minus_ticks = mtimes - last_ticks * (_ABS_TICK_PS / 1e12)
+
     order = sorted(usable, key=lambda number: (first_ticks[number],
                                                last_ticks[number]))
     tracks = []
     reach = []
-    reach_time = []
+    spread = []
     for number in order:
         placed = False
         for track in range(len(tracks)):
@@ -2348,26 +2362,24 @@ def _acquisition_segments(
             ]:
                 continue
             if use_times:
-                by_ticks = (
-                    float(last_ticks[number] - reach[track])
-                    * _ABS_TICK_PS
-                    / 1e12
-                )
-                by_clock = float(mtimes[number] - reach_time[track])
-                # the file times are only good to a second or so, and a
-                # file is written a little after the cycles it holds
-                if abs(by_clock - by_ticks) > 0.1 * by_ticks + 5.0:
+                low = min(spread[track][0], clock_minus_ticks[number])
+                high = max(spread[track][1], clock_minus_ticks[number])
+                if high - low > _FILE_TIME_SLACK_S:
                     continue
             tracks[track].append(number)
             reach[track] = last_ticks[number]
             if use_times:
-                reach_time[track] = mtimes[number]
+                spread[track] = (low, high)
             placed = True
             break
         if not placed:
             tracks.append([number])
             reach.append(last_ticks[number])
-            reach_time.append(mtimes[number] if use_times else 0.0)
+            spread.append(
+                (clock_minus_ticks[number], clock_minus_ticks[number])
+                if use_times
+                else (0.0, 0.0)
+            )
 
     segments = []
     for track in tracks:
