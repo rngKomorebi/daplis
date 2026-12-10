@@ -107,8 +107,10 @@ class TestPeakShape(unittest.TestCase):
 
 
 class TestSignificanceNeeded(unittest.TestCase):
-    """The threshold must fix the false-alarm rate of the whole test,
-    not the tail of one bin."""
+    """The threshold fixes the false-alarm rate of the whole test.
+
+    Not the tail of one bin.
+    """
 
     def test_grows_with_the_number_of_bins(self):
         values = [_significance_needed(b) for b in (100, 1000, 20000)]
@@ -141,8 +143,10 @@ class TestSignificanceNeeded(unittest.TestCase):
 
 
 class TestTimestampsFromFileSize(unittest.TestCase):
-    """'timestamps' is fixed by the size of a file with absolute
-    timestamps, and a wrong value must be refused rather than used."""
+    """'timestamps' is fixed by the size of a file with absolute timestamps.
+
+    A wrong value must be refused rather than used.
+    """
 
     def setUp(self):
         self.folder = tempfile.mkdtemp()
@@ -190,8 +194,10 @@ class TestTimestampsFromFileSize(unittest.TestCase):
 
 
 class TestNameBlocks(unittest.TestCase):
-    """The GUI restarts the file-name counter, and that break is a
-    boundary; a few missing numbers are not."""
+    """The GUI restarts the file-name counter, and that break is a boundary.
+
+    A few missing numbers are not.
+    """
 
     def test_one_block_when_the_numbers_run_on(self):
         files = [f"{n:010d}.dat" for n in range(350100, 350200)]

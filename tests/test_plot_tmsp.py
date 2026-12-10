@@ -287,7 +287,7 @@ class TestPlotSenPopFullSensor(unittest.TestCase):
         # A full-sensor folder is two board folders side by side; the
         # bundled fixture stands in for both halves
         work_dir = os.path.dirname(os.path.realpath(__file__)) + "/.."
-        os.chdir(r"{}".format(work_dir))
+        os.chdir(rf"{work_dir}")
         fixture = os.path.join("tests", "test_data", "test_data_2212b.dat")
 
         self.root = tempfile.mkdtemp()
@@ -311,7 +311,7 @@ class TestPlotSenPopFullSensor(unittest.TestCase):
         self.work_dir = work_dir
 
     def tearDown(self):
-        os.chdir(r"{}".format(self.work_dir))
+        os.chdir(rf"{self.work_dir}")
         shutil.rmtree(self.root, ignore_errors=True)
 
     def test_a_saves_both_halves(self):

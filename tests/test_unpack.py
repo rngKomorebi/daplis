@@ -87,7 +87,7 @@ class TestAbsoluteTimestampsCheck(unittest.TestCase):
         # The bundled fixture is 300 cycles of 65 rows of 300 timestamps,
         # acquired without 'acqTimestamps'
         work_dir = os.path.dirname(os.path.realpath(__file__)) + "/.."
-        os.chdir(r"{}".format(work_dir))
+        os.chdir(rf"{work_dir}")
         self.assertFalse(
             has_absolute_timestamps(
                 "tests/test_data/test_data_2212b.dat", 300
