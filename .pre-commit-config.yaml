@@ -10,7 +10,9 @@ repos:
     rev: 23.1.0
     hooks:
     - id: black
--   repo: https://github.com/timothycrosley/isort
-    rev: 5.12.0
+# The same linter and version as CI, so passing pre-commit means passing
+# the lint job; ruff also sorts the imports (rule I), which isort did
+-   repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
     hooks:
-    - id: isort
+    - id: ruff

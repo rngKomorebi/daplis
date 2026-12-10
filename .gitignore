@@ -145,11 +145,11 @@ requirements_dev.txt
 # VS Code
 .lprof/settings.json
 
-# 
-src/daplis/params/calibration_data/older/TDC_B7d_#28_2212b.csv
-src/daplis/params/calibration_data/older/TDC_B7d_#28_2212s.csv
-src/daplis/params/calibration_data/older/B7d_#28_2212b_DNL.npy
-src/daplis/params/calibration_data/older/TDC_B7d_#28_2212b_DNL.csv
+# Outputs the test suite writes next to its data
+tests/test_data/delta_ts_data/
+tests/test_data/results/
+tests/test_data/senpop_data/
+tests/test_data/cross_talk_data/
 
 # Occasional plots that may end up in GitHub folder
 *.png

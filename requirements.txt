@@ -1,9 +1,11 @@
+# Same as the dependencies in pyproject.toml, which are what pip installs;
+# 'pip install -e .' needs nothing from this file.
 komorebi_mpl>=0.0.5
-lmfit==1.2.2
+lmfit>=0.9.1
 matplotlib>=3.9.0
-numpy==1.25.2
-pandas==2.0.3
-pyarrow==17.0.0
-scipy==1.11.2
-setuptools>=70.0
-tqdm>=4.67
+numpy>=1.22.4
+pandas>=1.4.0
+pyarrow>=17.0.0
+scipy>=1.7.0
+seaborn>=0.9.0
+tqdm>=4.67.0

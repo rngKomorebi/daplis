@@ -14,5 +14,6 @@ daplis functions
    daplis.functions.cross_talk
    daplis.functions.delta_t
    daplis.functions.fits
-   daplis.functions.plot_tmsp
+   daplis.functions.sensor_plot
    daplis.functions.unpack
+   daplis.functions.utils

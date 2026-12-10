@@ -19,11 +19,11 @@ virtualenv PATH/TO/NEW/ENVIRONMENT
 ```
 To activate the environment (on Windows):
 ```
-PATH/TO/NEW/ENVIRONMENTScripts/activate
+PATH/TO/NEW/ENVIRONMENT/Scripts/activate
 ```
 and on Linux:
 ```
-source PATH/TO/NEW/ENVIRONMENTbin/activate
+source PATH/TO/NEW/ENVIRONMENT/bin/activate
 ```
 
 Then, package itself can be installed using pip inside the environment:
@@ -31,37 +31,27 @@ Then, package itself can be installed using pip inside the environment:
 pip install daplis
 ```
 
-Alternatively, to start using the package, one can download the whole repo. "requirements.txt" 
-lists all packages required for this project to run. One can create 
-an environment for this project either using conda or pip following the instruction 
-above. Once the new environmnt is activated, run the following to install 
-the required packages:
+Alternatively, to work with the source, download or clone the whole repo
+and, inside the activated environment, run:
 ```
 cd PATH/TO/GITHUB/CODES/daplis
-pip install -r requirements.txt
-```
-Now, the package can be installed via
-```
 pip install -e .
 ```
-where '-e' stands for editable: any changes introduced to the package will
-instantly become a part of the package and can be used without the need
-of reinstalling the whole thing. After that, one can import any function 
+This installs the package together with everything it needs, as listed
+in 'pyproject.toml'. '-e' stands for editable: any changes introduced to
+the package will instantly become a part of the package and can be used
+without the need of reinstalling the whole thing. To run the tests and
+the linter as well, install the development extras with
+`pip install -e ".[dev]"`. After that, one can import any function
 from the daplis package:
 ```
 from daplis.functions import sensor_plot, delta_t, fits
 ```
 
-For conda users, the new environment can be installed using the 'requirements' 
-text file directly:
+For conda users, create and activate an environment with Python, then
+install the package into it with pip:
 ```
-conda create --name NEW_ENVIRONMENT_NAME --file /PATH/TO/requirements.txt -c conda-forge
-```
-To install the package, first, switch to the created environment:
-```
+conda create --name NEW_ENVIRONMENT_NAME python=3.11 -c conda-forge
 conda activate NEW_ENVIRONMENT_NAME
-```
-and run
-```
 pip install -e .
 ```

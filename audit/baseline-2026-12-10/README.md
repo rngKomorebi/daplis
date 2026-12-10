@@ -46,10 +46,15 @@ The full-sensor data are a single acquisition, as confirmed by the person who to
 - 3,733 differences saved (83,338: 750).
 - `_alt` is not in the baseline: it is being removed.
 
-**Two known faults in this result.** The comparison after they are fixed should show
-exactly these changes.
+**One known fault in this result.** The comparison after it is fixed should show
+exactly this change.
 - **The run is split into three acquisitions; it is really one.** Files 0014, 0015, 0058 and 0059 (stretch 1) and 0061 (stretch 3) are left out on each board. The split comes from the file-time check in `_acquisition_segments` (`delta_t.py:3835-3845`). For example, file 0014 was written 18.7 s after file 0013 while its counter advanced only 8.2 s. That is more than the allowed 10% + 5 s, so the file is put into a new stretch. The counters are continuous and increasing across the run. After the fix, all 104/107 files should be used.
-- **The saved differences are not centred on the peak.** The summary says they are centred on it, but the peak sits at −5.85 ns. `_alt` showed the same gap between where its offset search put the peak and where it landed in the saved data (−19.8 vs −25.25 ns). The offset search and the saving step therefore disagree by about 6 ns.
+
+**Each pair keeps its own peak position, which is expected here.** The run uses
+`include_offset=False`, so every pixel pair keeps its own delay. The search centres on
+the tallest peak of all pairs pooled together; that peak comes from 82,339 and 83,337,
+which land at 0. Pair 83,338 sits at −5.9 ns. With `_alt` the same pair sat at
+−25.25 ns, which is your −25110 ps.
 
 **Fits on the full sensor (`_alt_clean` data):**
 - The window is ±5 ns around the tallest 100 ps bin (−5850 ps), because the board offset moves the peak.

@@ -237,3 +237,18 @@ The package metadata declares every third-party import and nothing unused; no 3.
   - The probe and benchmark data folders were deleted by the scripts. The mutation edits on `wt_tests` were reverted and diff-checked against `wt`.
   - The five reviewers each worked in `rev1`–`rev5` inside the scratchpad and report deleting their contents. One reviewer's copy of the tree was mutated and then deleted.
 - **Machine-wide:** nothing was written outside the scratchpad. `MPLCONFIGDIR`, `TEMP` and `TMP` were redirected into it for every run. `komorebi_mpl`, imported by `daplis`, was checked and writes no files.
+
+## Corrections after the real-data check
+
+Added after the audit, when the findings were checked against real NL11 data (single
+board #33, 2026-08-31; full sensor #33 + #21, 2026-08-28). See `audit/baseline-2026-12-10/`.
+
+- **B3 is wrong; the code was right.** The mask file of a board on side '23' is in the
+  *corrected* pixel numbering, so applying it after the address correction is correct.
+  On the #21 data, the pixels at the mask's numbers hold 4-12 million counts once
+  corrected, against a few hundred thousand elsewhere. Applying the mask first, as B3
+  proposed, unmasked them. The reviewer tested the correction on board #33, which does
+  not need it.
+- **A finding the audit missed:** `_alt_clean` split a single acquisition into three
+  wherever a data file was written late (up to 44 s on that run), and left those files
+  out. This is fixed in `03a3754`.

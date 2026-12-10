@@ -156,6 +156,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `calc_diff.calculate_differences` and `calculate_differences_1v1` find the
+  pairs with a vectorized moving window (`numpy.searchsorted`) instead of a
+  Python loop: the same differences in the same order, about 14 times faster
+  on real data. They now return float64 arrays rather than lists;
+  `cycle_length` is accepted and ignored, as before.
+
+- The single-board functions (`calculate_and_save_timestamp_differences` and
+  its `_1v1` variant) write each data file's differences into a numbered
+  `.feather` of its own and combine them at the end, instead of re-reading and
+  rewriting one growing file per data file (twenty times the cost). The
+  combined file no longer carries the `__index_level_0__` column pandas added.
+
+- Library functions raise instead of calling `sys.exit()`: `FileExistsError`
+  when a result exists and `rewrite=False`, `ValueError` for an unknown
+  firmware version. In Jupyter, `sys.exit()` raised `SystemExit`.
+
+- Hot-pixel masks and calibration files are found by their exact names
+  (`mask_<db>_<mb>.txt`, `TDC_<db>_<mb>_<fw>.csv`, `Offset_<db>_<mb>_<fw>.npy`),
+  without changing the working directory; a missing one raises
+  `FileNotFoundError` naming the file.
+
+- The sensor-population plots collect the data anew when the saved `.npy` was
+  taken with other parameters or files, instead of replotting it with a
+  warning. Pixel counts are taken in one pass per data file.
+
+- Ruff is pinned to 0.17.6 in CI and the dev extras, and also checks for
+  invalid escape sequences (W605). The docs workflow is read-only except for
+  the publishing job, and no longer regenerates the module pages.
+
 - **Breaking:** `absolute_timestamps` is gone from the full-sensor functions -
   `plot_sensor_population_full_sensor` and
   `calculate_and_save_timestamp_differences_full_sensor`. Each sensor half is
@@ -188,6 +217,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and does not run against the current `unpack` module;
   `calculate_and_save_timestamp_differences_full_sensor_alt_clean` is the
   maintained full-sensor path.
+
+### Fixed
+
+- Re-running a single-board reduction after an interrupted run counted the
+  data of the interrupted run twice, even with `rewrite=True`: the numbered
+  `.feather` it left behind was appended to. Leftover numbered files are now
+  removed at the start. Only `<name>_<digits>.feather` counts as one, here and
+  in `_alt_clean`, so a file such as `<name>_old.feather` is never removed.
+
+- `calculate_and_save_timestamp_differences_full_sensor_alt_clean` split a
+  single acquisition into several wherever a data file was written late, and
+  left those files out. File times are now compared with the counter over the
+  whole stretch, allowing a file to be written up to 120 s late.
+
+- `calculate_and_save_timestamp_differences_1v1` ignored `apply_mask`; a pair
+  with a masked pixel is now left out.
+
+- Photon rates in `collect_data_and_apply_mask` used the last file's number of
+  cycles for every file.
+
+- Fits: the initial peak position comes from the histogram smoothed over five
+  bins rather than its single highest bin, and sigma is reported as a positive
+  number. `fit_with_gaussian`, `_combine` and `_all` warn when there is no
+  significant peak, as `_full_sensor` did. A pair with no differences inside
+  the fit window is skipped instead of ending the loop over pairs.
+
+- `fit_with_gaussian_all` found every noise maximum as a peak, then failed
+  after seven; peaks must now stand out of the background noise and lie 3 ns
+  apart, the seven most prominent are fitted, and a failed fit is skipped.
+
+- `fit_with_gaussian_lmfit` and `_with_stats` crashed with `TypeError` when
+  lmfit could not estimate an uncertainty; it is now reported as nan.
+
+- `unpickle_fit` searched the dictionary keys rather than the legend labels,
+  so it never returned fit parameters.
+
+- The `fit_with_gaussian_full_sensor` scan always had a window edge at 0 ps,
+  cutting a peak there in two; its windows now overlap by half.
+
+- `error_propagation_division` subtracted the covariance term instead of
+  adding it (latent: no caller passes a correlation).
+
+- Invalid escape sequences in plot labels, a `SyntaxWarning` on Python 3.12+.
 
 ### Removed
 
@@ -257,7 +329,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to 40 MB, and shipping them to everyone who installs from PyPI serves no
   purpose - the sdist gets smaller than it was before the fixture was added.
 
--`calculate_and_save_timestamp_differences_full_sensor_alt` is
+- **`calculate_and_save_timestamp_differences_full_sensor_alt` is
   rewritten around a single global board-to-board offset.** The two boards are
   taken to share an external clock but no trigger (CLK_IN/J11 only), so each
   FPGA's free-running 133.333 MHz absolute-timestamp counter (7.5 ns per tick)
@@ -330,7 +402,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `unpickle_plot`, `unpickle_fit` and `unpickle_sensor_plot` caught
+- `delta_t.unpickle_plot`, `fits.unpickle_fit` and `sensor_plot.unpickle_plot` caught
   `FileNotFoundError`, printed it, and then went on to use the figure, so a
   missing pickle surfaced as `UnboundLocalError: cannot access local variable
   'fig'` several lines later rather than naming the file. They now raise
@@ -353,7 +425,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an unrelated error. They now raise `FileNotFoundError`, and every re-raise in
   the package chains its cause with `raise ... from exc`.
 
-- `unpack_calibration_data` averaged the TDC calibration csv files by dividing
+- `calibrate_and_save_TDC_data` averaged the TDC calibration csv files by dividing
   by `i + 1`, reading the loop variable after the loop. It now divides by
   `len(files_csv)`, which is also defined when the folder holds no csv files.
 

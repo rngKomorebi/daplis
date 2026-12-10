@@ -17,8 +17,7 @@ from all modules and functions.
 
    intro
    installation
-   examples
    daplis
-   contribute
+contribute
    license
    acknowledgement
