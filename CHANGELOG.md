@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `calculate_and_save_timestamp_differences_full_sensor_alt_clean`: the
   full-sensor reduction with the offset search made independent of the window
   the caller wants saved, and with the saved differences centred on the
-  coincidence peak. `..._full_sensor_alt` is unchanged.
+  coincidence peak. It replaces `..._full_sensor_alt`, which is removed.
 
   - The search tolerance is no longer `min(scan_window, delta_window)` but a
     ladder of its own - 5, 20, 50, 200 and 1000 ns, tightest first, the first
@@ -25,9 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     instead of cutting the window into 200 bins, so the bin no longer follows
     the window: 500 ps at +-50 ns but 5 ns at +-500 ns diluted a 200 ps peak by
     a factor of three in significance. The threshold it must pass now allows
-    for how many bins were searched, `5 + sqrt(2 ln bins)` sigma, which is the
-    same test at any window - and a stricter one than the flat 5 sigma, which
-    at 200 bins amounted to a global 2 sigma.
+    for how many bins were searched: each bin is allowed `1e-3 / bins` of the
+    Gaussian tail, so the false-alarm probability of the whole test is 1e-3 at
+    any window. That is 4.3 sigma across 100 bins and 5.3 sigma across 20 000,
+    close to the flat 5 sigma it replaces.
 
   - A candidate offset must also show a peak of *measurable width*.
     `_peak_shape` returns nan for a structure that fills the window instead of
@@ -165,7 +166,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`calculate_and_save_timestamp_differences`, its `_1v1` variant,
   `collect_data_and_apply_mask`, `plot_sensor_population`) keep the parameter -
   one board needs no synchronizing.
-  `calculate_and_save_timestamp_differences_full_sensor_alt` never had it.
 
 - **Breaking:** `single_file` is replaced by `max_files` in
   `plot_sensor_population` and `plot_sensor_population_full_sensor`, matching
@@ -186,9 +186,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its docstring. It still expects the pre-2212 unpacking layout - one array
   per board with `-2` cycle markers, calibration applied inside the unpacker -
   and does not run against the current `unpack` module;
-  `calculate_and_save_timestamp_differences_full_sensor_alt` is the maintained
-  full-sensor path.
+  `calculate_and_save_timestamp_differences_full_sensor_alt_clean` is the
+  maintained full-sensor path.
 
+### Removed
+
+- `calculate_and_save_timestamp_differences_full_sensor_alt`, with the private
+  helpers only it used (`_timeline_segments`, `_peak_significance`,
+  `_refine_peak_position`). Use
+  `calculate_and_save_timestamp_differences_full_sensor_alt_clean`.
 
 ## [1.5.0] - 2026-08-31
 
