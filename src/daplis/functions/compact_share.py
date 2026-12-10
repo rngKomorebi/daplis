@@ -243,7 +243,7 @@ def compact_share_feather(
             "sensor population as sen_pop.txt in "
             "{path} < < <".format(
                 file=out_file_name,
-                path=path + "\delta_ts_data",
+                path=path + r"\delta_ts_data",
             )
         )
 

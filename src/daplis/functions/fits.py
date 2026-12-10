@@ -27,9 +27,13 @@ functions:
     residuals and signal-to-noise ratio (SNR) defined as a ratio of peak
     height to standard deviation of background.
 
-    * unpickle_fit - unpickle the '.pkl' file, show the plot, and
-    return the plot data for each line found (histogram, fit 1, fit 2,
-    etc.).
+    * fit_with_gaussian_lmfit_with_stats - the lmfit fit with fit
+    diagnostics: reduced chi-square, pull distribution, a test of the
+    pulls against N(0, 1), and a check of the parameter uncertainties.
+
+    * unpickle_fit - unpickle the '.pkl' file and return the figure, the
+    plot data for each line found (histogram, fit 1, fit 2, etc.) and
+    the fit parameters read from the legend.
 
 """
 
@@ -342,6 +346,57 @@ from daplis.functions import utils
 #     return fit_params if return_fit_params else None
 
 
+def _stderr(parameter):
+    """Return the standard error of an lmfit parameter, nan if it has none.
+
+    lmfit leaves 'stderr' as None when it cannot estimate the
+    covariance, which happens on sparse pairs; arithmetic on None raised
+    TypeError and ended the loop over all remaining pairs.
+    """
+    return float("nan") if parameter.stderr is None else parameter.stderr
+
+
+def _warn_if_no_peak(par, bin_width, window_width, normalize):
+    """Print a warning when a fit did not find a real coincidence peak.
+
+    Parameters
+    ----------
+    par : array-like
+        Fitted [amplitude, centre, sigma, background].
+    bin_width : float
+        Histogram bin width (ps).
+    window_width : float
+        Width of the fitted window (ps).
+    normalize : bool
+        Whether the histogram was normalized; the significance test
+        needs counts and is skipped otherwise.
+    """
+    if par[2] > window_width / 6:
+        print(
+            f"WARNING: fitted sigma ({par[2]:.0f} ps) is comparable "
+            "to the fitting window; the fit likely captured "
+            "background or an artifact, not a coincidence peak. "
+            "A ~21 ns-sigma hump spanning +-52 ns means the data "
+            "was taken with the 52 ns timestamp ceiling (TDC "
+            "trigger mux set to 0 instead of 2)."
+        )
+    if par[2] < bin_width * 0.6:
+        print(
+            f"WARNING: fitted sigma ({par[2]:.0f} ps) is below the "
+            f"bin width ({bin_width:.0f} ps); the fit likely "
+            "collapsed onto a single-bin noise fluctuation, meaning "
+            "no real coincidence peak was found (or the bins are "
+            "too coarse for the peak - try a smaller 'multiplier')."
+        )
+    if not normalize and par[0] < 5 * np.sqrt(max(par[3], 1.0)):
+        print(
+            f"WARNING: fitted peak amplitude ({par[0]:.1f} counts) "
+            "is not statistically significant against the "
+            f"background ({par[3]:.1f} counts per bin); there is "
+            "likely no real coincidence peak in this window."
+        )
+
+
 def fit_with_gaussian(
     path: str,
     pixels: list[int] | list[list[int]],
@@ -487,6 +542,13 @@ def fit_with_gaussian(
 
             os.chdir(path)
 
+            if data_to_plot.size < 2:
+                print(
+                    f"No data for {pix_left},{pix_right} within "
+                    f"[{range_left:.0f}, {range_right:.0f}] ps"
+                )
+                continue
+
             # Bins must be in units of 17.857 ps (2500/140)
             bins = np.arange(
                 np.min(data_to_plot),
@@ -543,6 +605,12 @@ def fit_with_gaussian(
                         f"only {len(n)} bins in the histogram"
                     )
                 par, pcov = utils.fit_gaussian(bin_centers, n)
+                _warn_if_no_peak(
+                    par,
+                    2500 / 140 * multiplier,
+                    bin_centers.max() - bin_centers.min(),
+                    normalize,
+                )
 
                 # Interpolate for smoother fit plot
                 to_fit_b = np.linspace(
@@ -808,6 +876,13 @@ def fit_with_gaussian_combine(
 
             os.chdir(path)
 
+            if data_to_plot.size < 2:
+                print(
+                    f"No data for {pix_left},{pix_right} within "
+                    f"[{range_left:.0f}, {range_right:.0f}] ps"
+                )
+                continue
+
             # Bins must be in units of 17.857 ps (2500/140)
             bins = np.arange(
                 np.min(data_to_plot),
@@ -851,6 +926,12 @@ def fit_with_gaussian_combine(
 
             data_merged = pd.concat((data_merged, pd.DataFrame(data_to_plot)))
 
+    if len(data_merged) < 2:
+        raise ValueError(
+            f"No data for {pixels_left},{pixels_right} within "
+            f"[{range_left:.0f}, {range_right:.0f}] ps"
+        )
+
     # Bins must be in units of 17.857 ps (2500/140)
     bins = np.arange(
         np.min(data_merged),
@@ -866,6 +947,12 @@ def fit_with_gaussian_combine(
     bin_centers = (b - 2500 / 140 * multiplier / 2)[1:]
 
     par, pcov = utils.fit_gaussian(bin_centers, n)
+    _warn_if_no_peak(
+        par,
+        2500 / 140 * multiplier,
+        bin_centers.max() - bin_centers.min(),
+        normalize,
+    )
 
     # Interpolate for smoother fit plot
     to_fit_b = np.linspace(
@@ -1113,6 +1200,13 @@ def fit_with_gaussian_all(
 
             os.chdir(path)
 
+            if data_to_plot.size < 2:
+                print(
+                    f"No data for {pix_left},{pix_right} within "
+                    f"[{range_left:.0f}, {range_right:.0f}] ps"
+                )
+                continue
+
             # Bins must be in units of 17.857 ps (2500/140)
             bins = np.arange(
                 np.min(data_to_plot),
@@ -1129,9 +1223,23 @@ def fit_with_gaussian_all(
 
             bin_c = (b - (b[1] - b[0]) / 2)[1:]
 
-            peak_pos = sg.find_peaks(
-                n, height=np.median(n) * threshold_multiplier
-            )[0]
+            # A peak must clear 'threshold_multiplier' times the median,
+            # stand out of the Poisson noise of the background, and sit
+            # at least 3 ns from the next one, as each is fitted over
+            # +-3 ns; a plain height test found every noise maximum.
+            # Only the seven most prominent are fitted.
+            median_n = float(np.median(n))
+            height = median_n * threshold_multiplier
+            if not normalize:
+                height = max(height, median_n + 5 * np.sqrt(max(median_n, 1.0)))
+            peak_pos, peak_props = sg.find_peaks(
+                n,
+                height=height,
+                distance=max(int(3e3 / (2500 / 140 * multiplier)), 1),
+            )
+            if peak_pos.size > 7:
+                keep = np.sort(np.argsort(peak_props["peak_heights"])[-7:])
+                peak_pos = peak_pos[keep]
 
             fig = plt.figure()
             fig.subplots_adjust(top=0.94, right=0.93)
@@ -1213,7 +1321,18 @@ def fit_with_gaussian_all(
                     1:
                 ]
 
-                par, pcov = utils.fit_gaussian(bin_centers, counts)
+                try:
+                    if len(counts) < 4:
+                        raise RuntimeError(
+                            f"only {len(counts)} bins in the histogram"
+                        )
+                    par, pcov = utils.fit_gaussian(bin_centers, counts)
+                except (RuntimeError, TypeError, ValueError) as err:
+                    print(
+                        f"Could not fit {labels[k]} of pixels "
+                        f"{pix_left},{pix_right}: {err}"
+                    )
+                    continue
 
                 # Interpolate for smoother fit plot
                 to_fit_n1 = utils.gaussian(
@@ -1232,7 +1351,10 @@ def fit_with_gaussian_all(
                 # Add the fit parameters to the dataframe for returning
                 # if requested
                 if return_fit_params:
-                    params_df[f"Peak at {par[1]:.0f} ps"] = [
+                    column = f"Peak at {par[1]:.0f} ps"
+                    if column in params_df.columns:
+                        column = f"{column} ({labels[k]})"
+                    params_df[column] = [
                         par[1],
                         perr[1],
                         par[2],
@@ -1696,30 +1818,7 @@ def fit_with_gaussian_full_sensor(
                 bin_centers, n, p0=p0, bounds=fit_bounds
             )
 
-            if par[2] > window_width / 6:
-                print(
-                    f"WARNING: fitted sigma ({par[2]:.0f} ps) is comparable "
-                    "to the fitting window; the fit likely captured "
-                    "background or an artifact, not a coincidence peak. "
-                    "A ~21 ns-sigma hump spanning +-52 ns means the data "
-                    "was taken with the 52 ns timestamp ceiling (TDC "
-                    "trigger mux set to 0 instead of 2)."
-                )
-            if par[2] < bin_width * 0.6:
-                print(
-                    f"WARNING: fitted sigma ({par[2]:.0f} ps) is below the "
-                    f"bin width ({bin_width:.0f} ps); the fit likely "
-                    "collapsed onto a single-bin noise fluctuation, meaning "
-                    "no real coincidence peak was found (or the bins are "
-                    "too coarse for the peak - try a smaller 'multiplier')."
-                )
-            if not normalize and par[0] < 5 * np.sqrt(max(par[3], 1.0)):
-                print(
-                    f"WARNING: fitted peak amplitude ({par[0]:.1f} counts) "
-                    "is not statistically significant against the "
-                    f"background ({par[3]:.1f} counts per bin); there is "
-                    "likely no real coincidence peak in this window."
-                )
+            _warn_if_no_peak(par, bin_width, window_width, normalize)
 
             # Interpolate for smoother fit plot
             to_fit_b = np.linspace(
@@ -1861,12 +1960,17 @@ def fit_with_gaussian_full_sensor(
             # The edges are put on a fixed grid rather than on the data,
             # so the same windows come up whatever a run happens to span
             # and two scans can be laid side by side.
+            # The windows overlap by half: with edges only at multiples
+            # of the window, a peak at 0 ps - every same-board peak and
+            # every offset-calibrated one - was cut in two at an edge
             first = np.floor(values.min() / _SCAN_WINDOW_PS) * _SCAN_WINDOW_PS
             last = np.ceil(values.max() / _SCAN_WINDOW_PS) * _SCAN_WINDOW_PS
-            edges = np.arange(first, last, _SCAN_WINDOW_PS)
+            edges = np.arange(
+                first - _SCAN_WINDOW_PS / 2, last, _SCAN_WINDOW_PS / 2
+            )
             print(
                 f"\nScanning {key}: {edges.size} windows of "
-                f"{_SCAN_WINDOW_PS / 1e3:.0f} ns, "
+                f"{_SCAN_WINDOW_PS / 1e3:.0f} ns overlapping by half, "
                 f"{first:.0f} ... {last:.0f} ps"
             )
             for low in edges:
@@ -2208,7 +2312,7 @@ def fit_with_gaussian_lmfit(
 
             if normalize:
                 contrast = result.params["height"].value * 100
-                contrast_stderr = result.params["height"].stderr * 100
+                contrast_stderr = _stderr(result.params["height"]) * 100
             else:
                 contrast = (
                     result.params["height"].value
@@ -2218,9 +2322,9 @@ def fit_with_gaussian_lmfit(
                 contrast_stderr = (
                     utils.error_propagation_division(
                         result.params["height"].value,
-                        result.params["height"].stderr,
+                        _stderr(result.params["height"]),
                         result.params["intercept"].value,
-                        result.params["intercept"].stderr,
+                        _stderr(result.params["intercept"]),
                     )
                     * 100
                 )
@@ -2228,7 +2332,7 @@ def fit_with_gaussian_lmfit(
             SNR = result.params["height"] / bckg_stderr
             SNR_err = utils.error_propagation_division(
                 result.params["height"].value,
-                result.params["height"].stderr,
+                _stderr(result.params["height"]),
                 bckg_stderr,
                 bckg_stderr_err,
             )
@@ -2237,12 +2341,12 @@ def fit_with_gaussian_lmfit(
                     [
                         "Fit parameters",
                         "                           ",
-                        f"$\sigma$: ({result.params['sigma'].value:.0f}"
-                        f"±{result.params['sigma'].stderr:.0f}) ps",
-                        f"$\mu$: ({result.params['center'].value:.0f}"
-                        f"±{result.params['center'].stderr:.0f}) ps",
+                        rf"$\sigma$: ({result.params['sigma'].value:.0f}"
+                        f"±{_stderr(result.params['sigma']):.0f}) ps",
+                        rf"$\mu$: ({result.params['center'].value:.0f}"
+                        f"±{_stderr(result.params['center']):.0f}) ps",
                         f"C: ({contrast:.0f}" f"±{contrast_stderr:.0f}) %",
-                        f"SNR: ({SNR:.0f}" f"±{SNR_err:.0f}) $\sigma$",
+                        f"SNR: ({SNR:.0f}" rf"±{SNR_err:.0f}) $\sigma$",
                     ]
                 )
             except TypeError:
@@ -2275,7 +2379,7 @@ def fit_with_gaussian_lmfit(
                 datafmt=".",
             )
             ax2.set_ylabel("Residuals (-)")
-            ax2.set_xlabel("$\Delta$t (ps)")
+            ax2.set_xlabel(r"$\Delta$t (ps)")
             ax2.set_xlim(
                 range_left,
                 range_right,
@@ -2311,8 +2415,8 @@ def fit_with_gaussian_lmfit(
                 bins_residuals_edges,
                 label="\n".join(
                     [
-                        f"$\sigma$: {result_residuals.params['sigma'].value:.2f}",
-                        f"$\mu$: {round(result_residuals.params['center'].value, 3):.2f}",
+                        rf"$\sigma$: {result_residuals.params['sigma'].value:.2f}",
+                        rf"$\mu$: {round(result_residuals.params['center'].value, 3):.2f}",
                     ]
                 ),
             )
@@ -2399,7 +2503,8 @@ def fit_with_gaussian_lmfit_with_stats(
 
     4. Parameter reliability check — flags any parameter whose stderr is
        None (fit unstable) or whose stderr/value ratio exceeds 0.5
-       (result uncertain). Printed to console per pair.
+       (result uncertain); the ratio is not tested for the centre and the
+       slope, which sit near zero by design. Printed to console per pair.
 
     When more than one pixel pair is processed, a summary figure is also
     saved showing the chi2red distribution across pairs and the pooled
@@ -2578,7 +2683,13 @@ def fit_with_gaussian_lmfit_with_stats(
                     param_issues.append(
                         f"  {pname}: stderr=None (fit unstable)"
                     )
-                elif abs(par.value) > 0 and par.stderr / abs(par.value) > 0.5:
+                # a relative error means nothing for a position or a
+                # slope that sits near zero by design
+                elif (
+                    pname not in ("center", "slope")
+                    and abs(par.value) > 0
+                    and par.stderr / abs(par.value) > 0.5
+                ):
                     param_issues.append(
                         f"  {pname}: stderr/value = {par.stderr / abs(par.value):.2f} (uncertain)"
                     )
@@ -2626,7 +2737,7 @@ def fit_with_gaussian_lmfit_with_stats(
             # --- Contrast & SNR ---
             if normalize:
                 contrast = result.params["height"].value * 100
-                contrast_stderr = result.params["height"].stderr * 100
+                contrast_stderr = _stderr(result.params["height"]) * 100
             else:
                 contrast = (
                     result.params["height"].value
@@ -2636,16 +2747,16 @@ def fit_with_gaussian_lmfit_with_stats(
                 contrast_stderr = (
                     utils.error_propagation_division(
                         result.params["height"].value,
-                        result.params["height"].stderr,
+                        _stderr(result.params["height"]),
                         result.params["intercept"].value,
-                        result.params["intercept"].stderr,
+                        _stderr(result.params["intercept"]),
                     )
                     * 100
                 )
             SNR = result.params["height"] / bckg_stderr
             SNR_err = utils.error_propagation_division(
                 result.params["height"].value,
-                result.params["height"].stderr,
+                _stderr(result.params["height"]),
                 bckg_stderr,
                 bckg_stderr_err,
             )
@@ -2655,14 +2766,14 @@ def fit_with_gaussian_lmfit_with_stats(
                     [
                         "Fit parameters",
                         "                           ",
-                        f"$\sigma$: ({result.params['sigma'].value:.0f}"
-                        f"±{result.params['sigma'].stderr:.0f}) ps",
-                        f"$\mu$: ({result.params['center'].value:.0f}"
-                        f"±{result.params['center'].stderr:.0f}) ps",
+                        rf"$\sigma$: ({result.params['sigma'].value:.0f}"
+                        f"±{_stderr(result.params['sigma']):.0f}) ps",
+                        rf"$\mu$: ({result.params['center'].value:.0f}"
+                        f"±{_stderr(result.params['center']):.0f}) ps",
                         f"C: ({contrast:.0f}" f"±{contrast_stderr:.0f}) %",
-                        f"SNR: ({SNR:.0f}" f"±{SNR_err:.0f}) $\sigma$",
-                        f"$\chi^2_r$: {result.redchi:.2f}",
-                        f"$\Delta$AIC: {delta_aic:.1f}",
+                        f"SNR: ({SNR:.0f}" rf"±{SNR_err:.0f}) $\sigma$",
+                        rf"$\chi^2_r$: {result.redchi:.2f}",
+                        rf"$\Delta$AIC: {delta_aic:.1f}",
                     ]
                 )
             except TypeError:
@@ -2729,8 +2840,8 @@ def fit_with_gaussian_lmfit_with_stats(
             )
             ax2.axhline(-2, color="gray", linestyle=":", linewidth=0.8)
             ax2.legend(loc="upper right")
-            ax2.set_ylabel("Pull ($\sigma$)")
-            ax2.set_xlabel("$\Delta$t (ps)")
+            ax2.set_ylabel(r"Pull ($\sigma$)")
+            ax2.set_xlabel(r"$\Delta$t (ps)")
             ax2.set_xlim(range_left, range_right)
             ax2.set_xticks(np.linspace(range_left + 1e3, range_right - 1e3, 3))
             ax2.set_xticklabels(
@@ -2805,10 +2916,10 @@ def fit_with_gaussian_lmfit_with_stats(
             bins=max(5, len(all_redchis) // 3),
             edgecolor="k",
         )
-        ax_s1.axvline(1.0, color="r", linestyle="--", label="$\chi^2_r = 1$")
-        ax_s1.set_xlabel("$\chi^2_r$")
+        ax_s1.axvline(1.0, color="r", linestyle="--", label=r"$\chi^2_r = 1$")
+        ax_s1.set_xlabel(r"$\chi^2_r$")
         ax_s1.set_ylabel("Number of pixel pairs")
-        ax_s1.set_title(f"$\chi^2_r$ distribution  ({len(all_redchis)} pairs)")
+        ax_s1.set_title(rf"$\chi^2_r$ distribution  ({len(all_redchis)} pairs)")
         ax_s1.legend()
 
         x_norm = np.linspace(-4, 4, 200)
@@ -2820,7 +2931,7 @@ def fit_with_gaussian_lmfit_with_stats(
             label="Pooled pulls",
         )
         ax_s2.plot(x_norm, stats.norm.pdf(x_norm), "r-", label="N(0,1)")
-        ax_s2.set_xlabel("Pull ($\sigma$)")
+        ax_s2.set_xlabel(r"Pull ($\sigma$)")
         ax_s2.set_ylabel("Density")
         ax_s2.set_title(
             f"Pooled normalised residuals  —  KS p = {ks_p_pool:.3f}"
@@ -2845,11 +2956,16 @@ def fit_with_gaussian_lmfit_with_stats(
         return fit_params
 
 
-def unpickle_fit(fit_pickle_file: str) -> dict:
+def unpickle_fit(fit_pickle_file: str) -> tuple:
     """Unpickle a saved figure and return plot data.
 
     Load a pickled figure, extract and return the histogram and fit
     data.
+
+    .. warning::
+        Loading a pickle runs whatever code it holds. Open only the
+        '.pkl' files this package wrote for you, never one received
+        from someone else.
 
     Parameters
     ----------
@@ -2914,19 +3030,20 @@ def unpickle_fit(fit_pickle_file: str) -> dict:
         "contrast_error (%)",
     ]
 
-    # Go over labels and collect the parameters
-    for key in plot_data.keys():
+    # Go over the legend labels of the lines and collect the parameters;
+    # the keys of 'plot_data' are only "Histogram" and "Fit_i"
+    for line in ax.lines:
         # Search for the fit parameters in the legend label
-        match = re.search(pattern, key)
+        match = re.search(pattern, str(line.get_label()))
 
         if match:
             # Extract the fit parameters and their uncertainties
-            sigma, sigma_err = match.group(1), match.group(2)
-            mu, mu_err = match.group(3), match.group(4)
-            C, C_err = match.group(5), match.group(6)
+            sigma, sigma_err = float(match.group(1)), float(match.group(2))
+            mu, mu_err = float(match.group(3)), float(match.group(4))
+            C, C_err = float(match.group(5)), float(match.group(6))
 
             # Fill the dataframe
-            params_df[f"Peak at {mu} ps"] = [
+            params_df[f"Peak at {mu:.0f} ps"] = [
                 mu,
                 mu_err,
                 sigma,

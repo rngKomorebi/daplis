@@ -195,12 +195,16 @@ def fit_gaussian(x, y, p0=None, bounds=None):
 
     """
     if p0 is None:
-        # Initial guess for the parameters
-        amp_guess = np.max(y)
-        mu_guess = x[np.argmax(y)]
+        # Initial guess for the parameters. The peak position comes from
+        # the histogram smoothed over five bins: the single highest bin
+        # of a low-count histogram is as often a noise spike as the peak
+        y_array = np.asarray(y, dtype=float)
+        smoothed = np.convolve(y_array, np.ones(5) / 5, mode="same")
+        bkg_guess = np.median(y_array)
+        amp_guess = max(np.max(smoothed) - bkg_guess, np.max(y_array) / 2)
+        mu_guess = x[np.argmax(smoothed)]
         # As std sometimes gives nonsense, 150 ps is added as balancing
         sigma_guess = min(np.std(x), 150)
-        bkg_guess = np.median(y)
         p0 = [amp_guess, mu_guess, sigma_guess, bkg_guess]
 
     # Perform the curve fitting
@@ -208,6 +212,10 @@ def fit_gaussian(x, y, p0=None, bounds=None):
         popt, pcov = curve_fit(gaussian, x, y, p0=p0)
     else:
         popt, pcov = curve_fit(gaussian, x, y, p0=p0, bounds=bounds)
+
+    # The model depends on sigma squared only, so an unbounded fit can
+    # land on a negative sigma; the width is its absolute value
+    popt[2] = abs(popt[2])
 
     return popt, pcov
 
@@ -419,7 +427,9 @@ def error_propagation_division(x, sigma_x, y, sigma_y, rho_xy=0):
         * sigma_y
     )
 
-    sigma_f = np.sqrt(term1 + term2 - term3)
+    # The covariance term enters with a plus: the sign of the
+    # correlation is already carried by the partial derivatives
+    sigma_f = np.sqrt(term1 + term2 + term3)
 
     return sigma_f
 

@@ -100,6 +100,7 @@ select = [
     "UP",   # pyupgrade
     "B",    # bugbear
     "D",    # pydocstyle - every public function keeps its docstring
+    "W605", # invalid escape sequences: SyntaxWarning on Python 3.12+
 ]
 ignore = [
     "D105",  # magic methods need no docstring
