@@ -88,8 +88,9 @@ line-length = 88
 src = ["src", "tests"]
 # archive/: superseded code kept for reference only - not imported, not
 # tested, not worth linting. Notebooks: teaching material, where cell-by-cell
-# import blocks and re-assignment are the point.
-extend-exclude = ["archive", "*.ipynb"]
+# import blocks and re-assignment are the point. audit/: reports and the
+# interactive real-data baseline scripts, not package code.
+extend-exclude = ["archive", "audit", "*.ipynb"]
 
 [tool.ruff.lint]
 select = [

@@ -1,0 +1,5152 @@
+{
+ "timing_s": {
+  "unpack_single_100_files": 31.47455830000399,
+  "unpack_full#21_107_files": 95.96609640000679,
+  "unpack_full#33_104_files": 91.68517260000226,
+  "single_delta_t_83_219": 27.636696300003678,
+  "single_delta_t_group": 35.28414740000153,
+  "single_delta_t_1v1_83_219": 30.350490400000126,
+  "fit_with_gaussian": 0.5478122999920743,
+  "single_sensor_population": 21.279894500010414,
+  "full_alt_clean": 247.06895630000508,
+  "fit_with_gaussian_full_sensor": 0.14182469999650493,
+  "full_sensor_population": 96.7493858999951
+ },
+ "errors": {
+  "cell12: # Crashes on this data at baseline: lmfit returns stderr=None (audit, ": "TypeError: unsupported operand type(s) for ** or pow(): 'NoneType' and 'int'",
+  "cell13: single_fits[\"fit_with_gaussian_lmfit_with_stats\"] = fits.fit_with_gaus": "TypeError: unsupported operand type(s) for ** or pow(): 'NoneType' and 'int'",
+  "cell15: single_fits[\"fit_with_gaussian_all\"] = fits.fit_with_gaussian_all(": "RuntimeError: Optimal parameters not found: Number of calls to function has reached maxfev = 1000."
+ },
+ "provenance": {
+  "daplis_file": "C:\\Users\\bruce\\AppData\\Local\\Temp\\claude\\s\\180431250561\\scratchpad\\code_baseline\\daplis\\__init__.py",
+  "daplis_version": "1.4.5",
+  "numpy": "2.4.3",
+  "pandas": "3.0.1",
+  "python": "3.11.5",
+  "machine": "Windows-10-10.0.19045-SP0",
+  "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+  "started": "2026-12-10 22:08:50",
+  "finished": "2026-12-10 22:20:09"
+ },
+ "unpack": {
+  "single": [
+   {
+    "file": "0000350000.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "9e399a65417f84113948f190f0e5a70c7b67115c465d21aff10d5de69d604e65",
+    "timestamps": "c3b6dac983b71e8e952af1a5be8c1a887fc8ee43941a6c9fbdca6b3c3161139d",
+    "absolute": "b3286187517817f5978a5c214e9fa52f13e39b7e0d04d3762e4ae19fc9a39bef",
+    "absolute_first_last": [
+     755798360209,
+     756863960209
+    ]
+   },
+   {
+    "file": "0000350001.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "7c9c92912758b615f7c1f19756d1d4d575907226feb83c5d4e917e386e4516cb",
+    "timestamps": "85c68659382fd483660258d68ef8cb08384b498183181de7d42b28bc95fac5f4",
+    "absolute": "6beef1b2e0cbcaa4f1865172314cb03ef1b5318650866810eaf37faeada86b2d",
+    "absolute_first_last": [
+     756868760209,
+     757934360209
+    ]
+   },
+   {
+    "file": "0000350002.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "34cb0cf5f31b54cb0bf7ddc337f62430e2a8a5bec505f4dd14a8cd3e80df58c1",
+    "timestamps": "7d88f94c895b84158d070fd282c85543b597ffbdae48c12907bb59f791398b25",
+    "absolute": "d084453197212ec5b5a3a5249f656937c18f40e069c628732a6a5dae0a6a4ebb",
+    "absolute_first_last": [
+     757938626876,
+     759004226876
+    ]
+   },
+   {
+    "file": "0000350003.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "fdae8352b84e933ab27ad0ad92540eccfaabfc842a140a719dd2492b1094c0bf",
+    "timestamps": "d9b13585e5349c6e5c334d3d0c4d5378d09f6fd9d91a4f6f74cb46c40d65faa1",
+    "absolute": "fc2cb4f763ccfd94c29e12204099f7901fdca4fa5a9bd6867ca4fcf2b726efb1",
+    "absolute_first_last": [
+     759009026876,
+     760074626876
+    ]
+   },
+   {
+    "file": "0000350004.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "4397a347ef8ae1ad5dd901cfa571901f0ddb46858f15058a696911c04956860b",
+    "timestamps": "eea6ef0d1a404c8d88f823b8ed34e3fab682773c7d239a9cce27d1c0ee21be31",
+    "absolute": "6e60764003ce1fc98810c4d614e14cc8df9254b85553a9425b0900d0bde45c3e",
+    "absolute_first_last": [
+     760078360209,
+     761143960209
+    ]
+   },
+   {
+    "file": "0000350005.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "57e2e4e7f31b481f5e9e0451addeb0962158b265cd16f74fad3d1e5c9be51795",
+    "timestamps": "1b19d851ef2e3bb9f74633b9113b7f20852db7d1280150f52392193e8cd6bac0",
+    "absolute": "ee1ada11ce962ffad86860341a852eb9261ee3b58b1e81b10649b03e9b93edd8",
+    "absolute_first_last": [
+     761147693543,
+     762213293543
+    ]
+   },
+   {
+    "file": "0000350006.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "836bce1b0046c818210a269a8837a7a5640f4801d91294143f732fa3d9fe303c",
+    "timestamps": "265e3551a9fb41362844dd5904b35d32168b4c4d665e7d3b9679c803cca4218d",
+    "absolute": "2870b7d060f332a44cb1ec79e4cb16c70b481481a821c8be2fec30c34dd78edc",
+    "absolute_first_last": [
+     762219693543,
+     763285293543
+    ]
+   },
+   {
+    "file": "0000350007.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "e3c6b559e961200ba661397b8f32c0012c11db2cc13d436df11abac8426139a0",
+    "timestamps": "0fbb685a2786ea920c8e439d172813ce54d9b17083ecc6fb8eb4811b655d8a74",
+    "absolute": "82209ee023e885218934ac59a52cf3771c3d858a8225953a321028a11b18aad9",
+    "absolute_first_last": [
+     763290093543,
+     764355693543
+    ]
+   },
+   {
+    "file": "0000350008.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "62e087eb542a6fe9b8b4d55f18b5990295f503d307afabae80a0b4e2e33bb2e0",
+    "timestamps": "2fe79a44dface0768e15ffe17f177e172359d9d71c71be5a0c64651a89d65626",
+    "absolute": "e730c8ab70400a6df27b09c7570b21b40fc2e8c923fbb4d1d0a192bae8ce898b",
+    "absolute_first_last": [
+     764361560209,
+     765427160209
+    ]
+   },
+   {
+    "file": "0000350009.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "1dae20221d9b4804226dd0c876833a5c9a5f53bd716a9393a99835ea8e01b198",
+    "timestamps": "24c29840064d9f224e95a11a79c0d8f892673a60cd7a4498c7cecbef06577a1f",
+    "absolute": "c62d34aae2457068638cfe67679e0f410860dc6a1d86e511f089949058a06587",
+    "absolute_first_last": [
+     765432493543,
+     766498093543
+    ]
+   },
+   {
+    "file": "0000350010.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "538b14c66e09408cff8f7f97c41c7fb3f37b951d067d993ca69a32b83b5897b1",
+    "timestamps": "bc757e8a16a7bdbeeae3ae38c660a061040d4ef7a6efe53c9117be49fabb2555",
+    "absolute": "549bfab4a3a42182a45dd2ce4446a9125be837f572bba3440e8271e0557f05b2",
+    "absolute_first_last": [
+     766502360209,
+     767567960209
+    ]
+   },
+   {
+    "file": "0000350011.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "033c8a8a1b16f1a81c59eba0c2eab5a7064b95500348efe21197dc6560f97259",
+    "timestamps": "48c21a29a10c8cee1b7723b1c08d0585c1fe34620770f9513757ab86d797feef",
+    "absolute": "e80311263ea382b8fee56600d116adf5e7839d6f85a15dc8739e4c814901ab59",
+    "absolute_first_last": [
+     767572226876,
+     768637826876
+    ]
+   },
+   {
+    "file": "0000350012.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "417ee4a54c3b00adac4659ed0f2dcd62fc4770e4303fcd1260e90b284ba721ef",
+    "timestamps": "b94271b32ac0dd85e6b0391d6948a1489e2462a4bf0f97fef56594dfc154a2c4",
+    "absolute": "0b5d4142e8f202a3a5639619a3aa5c366332cbbd66f19d0fa764a6adc2a058d0",
+    "absolute_first_last": [
+     768643160209,
+     769708760209
+    ]
+   },
+   {
+    "file": "0000350013.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "05fbe2cef4bb1e8200402f2455ddfcfa2938f93de44364a5f90d1d8284115e2b",
+    "timestamps": "40d57f3ce4a4dba6a05c45da5e42d9dda5f39bcac569decede293a2ae433e449",
+    "absolute": "cf43700a69023ea77f4f712d7bcc2ff95c360e57344f42abf586050529b89c1d",
+    "absolute_first_last": [
+     769713560209,
+     770779160209
+    ]
+   },
+   {
+    "file": "0000350014.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "566bd0cb9997b01b4839b214f06381987d07ef72bf33724efe7c6ed601b2ccac",
+    "timestamps": "1fbfc89e4f0585a1038c68af0abc2824fb96e37c0a5c351c3ff6374470e98613",
+    "absolute": "2dbb2d8d7b3d54656733d00049a5edc0524cdfadcc65b3231bf3fb296eeb684c",
+    "absolute_first_last": [
+     770785026876,
+     771850626876
+    ]
+   },
+   {
+    "file": "0000350015.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "49bc60ab5da93c7a97240f097aab3580f0407c44ad5b46fd71ff1c4fc4fdef6b",
+    "timestamps": "0f760fc942adb7b144c1a1bf91f8efd91eeb69fed25ac5bd3f64224d6943e959",
+    "absolute": "56f428d5f66df40facc55ca1b9fbc50176e650fe6bd00f4e7aa5fb7c6e3c25f3",
+    "absolute_first_last": [
+     771855960209,
+     772921560209
+    ]
+   },
+   {
+    "file": "0000350016.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "19b5da2d6e5cface09d5cb29d71200dd081b54c13331fe515aa0a80765e96f47",
+    "timestamps": "6638ae6ca239e1e808b7dbd1d378d285abeaa9dc61a14b1f6b001850acb85ac5",
+    "absolute": "c63b63aa0810b4d713b5714e9d04a9b966ce8409c5273ac58c5939931821f095",
+    "absolute_first_last": [
+     772926893543,
+     773992493543
+    ]
+   },
+   {
+    "file": "0000350017.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "4ad14679c63f33b45a306ccf01f3717dd404d9bba9b8c87b1aead5b8fec968cd",
+    "timestamps": "5826577052d49f05ed4ad418160fa2def2b5d7e01e492b53bcbb2221848ae619",
+    "absolute": "848c0a5c1f646d35a3b2ce1a751d30753811598af89e4c17b3f941c9c8c9adfc",
+    "absolute_first_last": [
+     773997826876,
+     775063426876
+    ]
+   },
+   {
+    "file": "0000350018.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "a636211a8b3a8d91ff4fab35f7d929ad8ed99a0c8d010dca1e002157956ccb84",
+    "timestamps": "07d02aea70796748f640e0398726172bd991ff5ba70612b51f26520fc3400aac",
+    "absolute": "e972151d2d40ff7c73981754b9581088bf9b03deecf97147cccc0c4450704e25",
+    "absolute_first_last": [
+     775068226876,
+     776133826876
+    ]
+   },
+   {
+    "file": "0000350019.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "9133de78bd919a917c83e9ad6f772dfe6f7b938c9f169229b810671a9e7bc17d",
+    "timestamps": "7e69e4ed95ca3fe47657ea670e9596fe4193e6d348cb735869494647c48fbc79",
+    "absolute": "2fc507ea615fe64af71eff1b8756dbcaffb27c4d351eb2d68e063c6e19e5ee98",
+    "absolute_first_last": [
+     776139160209,
+     777204760209
+    ]
+   },
+   {
+    "file": "0000350020.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "7014a3478bb4cac74838326ba26155cafaeb1099cd2738c3d5944596f0fb5e41",
+    "timestamps": "c3594fefad827b3180baa5f54a61eb01106363ab281703851d45dd57e0850035",
+    "absolute": "d70e7c8b88d8a6c7d29cd2d54d23b5837b16c73b21b5c5fe8a2248ee717b4e3a",
+    "absolute_first_last": [
+     777210093543,
+     778275693543
+    ]
+   },
+   {
+    "file": "0000350021.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "8422b58b3c5a6b73dd0d64b73a2a8ae64f344684c65a2e7b3c7ea5c676382e2d",
+    "timestamps": "7c064cac18a895b7f5d1f469a757cec13ecfa99de119dd22e0b36e0b2099a87e",
+    "absolute": "7f8e23ecd5d951eb84963c43dcb1e396c56aa0b3891e201765f2662ace46ab58",
+    "absolute_first_last": [
+     778281026876,
+     779346626876
+    ]
+   },
+   {
+    "file": "0000350022.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "e51ee6f463175fa936e5b7aedfa50e2bf1c795c978d197e31d1018c1d53ac461",
+    "timestamps": "e525721a9d6bf338c9a8f360aaf18b6eb7bcdccaa5c8a8cc9650dbde0e2c89e6",
+    "absolute": "6f6d876c4927b52e74e345bca6c34b70d859ecdb82169d9045958fa046e02b4d",
+    "absolute_first_last": [
+     779353560209,
+     780419160209
+    ]
+   },
+   {
+    "file": "0000350023.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "aa646a56179e37e7e923c8f1efc7571f2704eea8800bfc3465ee7864948b0a90",
+    "timestamps": "ad88b8076b58ffe98f284d0d0d5728487855bb7d369b8c1fb7fb906020df7ab7",
+    "absolute": "aedf5f3530a794799f601b89b0502215fcf0f4f178630ffa1bda203094dae397",
+    "absolute_first_last": [
+     780422893543,
+     781488493543
+    ]
+   },
+   {
+    "file": "0000350024.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "e0e3911195d0346c59dba25dc8d154c6c64f59f66baf4c7cc356dd8f84d53578",
+    "timestamps": "63ed4053986d90c1b3a0e31e7f858e2c25d6d230da0b1573c76437b653d8f4aa",
+    "absolute": "31ea4f822ddf9fb96a1927e9b2482717b8a0e89af5ed89143bcf30c24c1434eb",
+    "absolute_first_last": [
+     781492226876,
+     782557826876
+    ]
+   },
+   {
+    "file": "0000350025.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "befab2955cd3ef71ee9fc4ec57960f7a458a5760b1b0aad43ac28cce34a076c9",
+    "timestamps": "576fcd7569371c74fed4d17f76a568bdbfe7c536423a1e34640cd6d011910ebd",
+    "absolute": "872cc0477b488e741506da7685d0c318aa8e1c1c806433756a1aa49cbecdd6b7",
+    "absolute_first_last": [
+     782562093543,
+     783627693543
+    ]
+   },
+   {
+    "file": "0000350026.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "5abc8149b35c0d7cecd7496eb42c5ddb87df083c513250614833136bb7b22fae",
+    "timestamps": "4075946846fb1edb43a365d68877215ded0af432f3d5f927417ce7ae966db24f",
+    "absolute": "e8dcfe19d611f8752009da9fe11adc4d160a7d5510322ce4754d3ab4dd1c314c",
+    "absolute_first_last": [
+     783632493543,
+     784698093543
+    ]
+   },
+   {
+    "file": "0000350027.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "60eb556c8baff6f2928b3ba82dea9976ed54d300b8b0960774e6ddfbce8333d8",
+    "timestamps": "7e736446b01513e4c6d932215f47212c076b304ef14245bdf8ed14f6ac2772ba",
+    "absolute": "4562affc2741cde541c2a98f0cc31e97c11311bb4f226740c8f3dc2431a3a1df",
+    "absolute_first_last": [
+     784702893543,
+     785768493543
+    ]
+   },
+   {
+    "file": "0000350028.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "8f84e66b715579981a9d17542db5c2eab9e39676cc602dc43030dd19cd3d2929",
+    "timestamps": "26759a92d37fa26ca7aaa291f60969bf048c77f5de30f0726bbdb8f04238749d",
+    "absolute": "908d8e5af448065ae60c9577c9fc36736f5439adbf6781c5da83166d0abadb49",
+    "absolute_first_last": [
+     785773293543,
+     786838893543
+    ]
+   },
+   {
+    "file": "0000350029.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "790f06aed881f9dab8723c332f1303b19a0120d40a2c6343b7161ce49460fc09",
+    "timestamps": "c219d638b439a7fc951e1d73732d0c457d9064b16c599af5ab16ceb8f06fb1d9",
+    "absolute": "24665f49e92ce3bad454a472b82299acd0b4bb6f7df511435bc359956e38c77b",
+    "absolute_first_last": [
+     786844226876,
+     787909826876
+    ]
+   },
+   {
+    "file": "0000350030.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "fdcb3beeca0459fea08f25cd8a5af664c1f2d690c39c6fa0de9d6cd5bdb91e1f",
+    "timestamps": "f3ffcc8d25befb3d6131c297f49a6a2ee541611a5f253722e39360016cb17d46",
+    "absolute": "3c4b15070ae33830ce032c6d2a01cd86419a629f42723858fb2275f3e19746a1",
+    "absolute_first_last": [
+     787915693543,
+     788981293543
+    ]
+   },
+   {
+    "file": "0000350031.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "32d9611cd421af92546f5239405257bf99d379e14c0f61d10098322aea4084f6",
+    "timestamps": "0f9c909f48065a27acc759445edc88727e89ca80ff484b45b65f38f22a617b3c",
+    "absolute": "49d2d85a009c2c94ebe8864d99bf8ba8ec5066c28d10de26ef91608619e1b314",
+    "absolute_first_last": [
+     788986093543,
+     790051693543
+    ]
+   },
+   {
+    "file": "0000350032.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "70b422198f484c2aef2799eb07e295b452a7976bf060583bd4390308e5f1dc1c",
+    "timestamps": "d4487a4dcb2c64fcb3f9e92cd895fc40bdf1ad2dd44c1951005c56c65bbd25d7",
+    "absolute": "9ebf0e003a897a02669f92e8bb632886d5584c032e5cdef336993a871d647851",
+    "absolute_first_last": [
+     790057026876,
+     791122626876
+    ]
+   },
+   {
+    "file": "0000350033.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "3b4f1e7b28d702755940b56f2255d2d838d7cf60b95e17991474f16d33ae66e5",
+    "timestamps": "dddcd8090ed4e164be7ce513d9bb18dc1eb3b8c0250fd16b604cdb27f89b308b",
+    "absolute": "48a929f8d6bfdb28c055f22481aef21c176c95316f066abb2878a9964f5752c0",
+    "absolute_first_last": [
+     791127426876,
+     792193026876
+    ]
+   },
+   {
+    "file": "0000350034.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "0cd3786dad179d29372a0ae8a77ef46df5846a2cc2d4a7353936da64d58fd387",
+    "timestamps": "c9e9ff78daea196a5d7ef59ebf4db14357cfc31fc4f4ab6815be638a3daef39d",
+    "absolute": "069cb4bc35026d0cf6cfa478cf757c9ef352bc888e4c8d4b8cd1a39c9e892e70",
+    "absolute_first_last": [
+     792196226876,
+     793261826876
+    ]
+   },
+   {
+    "file": "0000350035.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "b77d84474bb8336f7428c498490758a4ad8826c28c903a2bec07793b4b8bf58f",
+    "timestamps": "e30f97f3d935b9b116588d06b612536862e953131259768b5db8cf380cf94e51",
+    "absolute": "cbb8638c9372b33c9cf4566ded99d2519faec771927cf802ce333b22d8fe9e09",
+    "absolute_first_last": [
+     793267160209,
+     794332760209
+    ]
+   },
+   {
+    "file": "0000350036.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "928c8f44f9da983c67aa49aa6cb45fcc7f222ae1fdffcc8e99d9939a686fe63b",
+    "timestamps": "e3a27160f7f0855e9d7e111a94869abf51b731d31aa951e8e7e3323f1616eb4e",
+    "absolute": "ec15bb09a9092bb93b99635fc999ffb22d1f0ac2a43b1667e23291d3cde25c32",
+    "absolute_first_last": [
+     794337560209,
+     795403160209
+    ]
+   },
+   {
+    "file": "0000350037.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "2dd72be5b812de598139aa33f7146d7a0a47dcb180caa0b09a872042db81de80",
+    "timestamps": "30bb56c80f2e2a30a87e323f72adcde1ef4e14cf4382684b6e1b951b34428b99",
+    "absolute": "1982d8329da8b0062518da35b839b58d661ac3dbceddc592d8b7ecd8c3ab10e2",
+    "absolute_first_last": [
+     795407426876,
+     796473026876
+    ]
+   },
+   {
+    "file": "0000350038.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "035c6e636780506900aee927b6b65520f38af095106b18238e6c22fc1de796ec",
+    "timestamps": "2b7fb9dd148c4289bfe45cc4afe3d07d81d70e53005354796376889c2420d77e",
+    "absolute": "d29bcee19aa7d549143e9b5e37e12d8e2dc6310c45b9ea8e32d4a63ac526e9e4",
+    "absolute_first_last": [
+     796477826876,
+     797543426876
+    ]
+   },
+   {
+    "file": "0000350039.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "d3b7448e6820f1e5eb5d811ea2170fe9e93b10f6cb3c78c12bdad830a19d9b76",
+    "timestamps": "827c3222a262eafca436cde3b7d35a1f2db9046f79996a33617fab907fd5d7a6",
+    "absolute": "cc44328d5c5c7dd8ff0b56dfd920870a1ddb60073ce337dae96b29359b7da681",
+    "absolute_first_last": [
+     797547693543,
+     798613293543
+    ]
+   },
+   {
+    "file": "0000350040.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "efd9eb23e6c9ec91ad203a21f4a1005f9089b137fa08bce0b2e54e61f3eb9b33",
+    "timestamps": "7dbf6e6fc536224131885282944eb79e53d4c0ef0170068dfc0ca0925e4a8178",
+    "absolute": "66071f7249ffebfdf568fe343b4164e8d04d3d12d91cd640eed6ab2cf920aba4",
+    "absolute_first_last": [
+     798618626876,
+     799684226876
+    ]
+   },
+   {
+    "file": "0000350041.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "329bc7dedbaffa1323a81abbef2a17873415124d00548e8bedb6c7666b788143",
+    "timestamps": "821b6341ee3919382b384b34b11cfad87fb3f2bbfcc44b26d265dec7c87a0a57",
+    "absolute": "8d90ca7c626351fad6d8a87c4ffa43b9b0c55825bc979533659428fa3a273144",
+    "absolute_first_last": [
+     799689026876,
+     800754626876
+    ]
+   },
+   {
+    "file": "0000350042.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "696b967bb6c7fc32fc738463dd78ccb646b4e94d1cc909886dba47c2a279d904",
+    "timestamps": "db05518967d7b03a56b78034de040318648fd1155ef9f33e46eb52fa4eebafe3",
+    "absolute": "c83fbd684d6cc70a1d0be1e94393a83de59cb9a7e6d596a635f69f917fcc6527",
+    "absolute_first_last": [
+     800758893543,
+     801824493543
+    ]
+   },
+   {
+    "file": "0000350043.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "5c71fae954e8d9ad77bf5a4999ae68aa8318d6179b5caddf56952f76a4f26155",
+    "timestamps": "76b105ee79d2aeb34c576a30cd5d0b9f3fe93360089cf83a89b450a9e95391b7",
+    "absolute": "3def648c09662ecaf02a939d77b2e8ddb66ceb2fda591955e29ae8f247fd79c2",
+    "absolute_first_last": [
+     801828760209,
+     802894360209
+    ]
+   },
+   {
+    "file": "0000350044.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "cf97de6e961effbdd22b5fd1b829354084cef8792f7ac0da0a890578365af7a5",
+    "timestamps": "b682ddba90cd56846b59f38d2ec9084471ef294ca1d2e4715fd0d41b95379320",
+    "absolute": "ec9acc017c8d8473ef4d11e7fb9ee64ad04425bcb1cf6dda53f9e79281ab146d",
+    "absolute_first_last": [
+     802899160209,
+     803964760209
+    ]
+   },
+   {
+    "file": "0000350045.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "fe9c582d344be97b5ce1a6cb45b1483c1a192036cb62b1f45af1b199e70bbda7",
+    "timestamps": "fae22aac6ac8ec0ab97cebff68f18d551aaa05b46bb72651e2043b2a581654fb",
+    "absolute": "795b6c59302a2539a8ab023cc6d67fc33b77731609032d45ebf8cee2445fe4d1",
+    "absolute_first_last": [
+     803970093543,
+     805035693543
+    ]
+   },
+   {
+    "file": "0000350046.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "51d61bed9abeb3ae586a3c44078670824bb1a591a8f5a4dc98c19157e4c66ce3",
+    "timestamps": "cfcf615c37911a2843d0d4e7bd7290808ea60968b6a12e13dbabfd67d888a65e",
+    "absolute": "a606320f4524af1d1bcc50b0f16e45995543eda6217310da4e1f54646ef06662",
+    "absolute_first_last": [
+     805041560209,
+     806107160209
+    ]
+   },
+   {
+    "file": "0000350047.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "3bf9c594d2feba11eaeb807ac25ec7e5ac2ad510ee67a985a3388de337f0acde",
+    "timestamps": "e3c0d71d383c244f4efde313f347bb05943fd46ffa6ba536a2d28c1f78cdce16",
+    "absolute": "f2128c8b3e805dfb81a6b123cd7c2fbefcd51ffb475e3ed171aba15c1f713408",
+    "absolute_first_last": [
+     806113026876,
+     807178626876
+    ]
+   },
+   {
+    "file": "0000350048.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "480456ba559eec334334ad7f5fa3d47cf3375518302316bba5b49855ddeed722",
+    "timestamps": "123b64a24bfa28db7d0271fbda57379a392ed65b7113bc6f9f8f6bc963c488db",
+    "absolute": "df02cd7f0f0559b61c513a7fff59d7f57d02e62423e1cbc04227cafb18a39452",
+    "absolute_first_last": [
+     807182360209,
+     808247960209
+    ]
+   },
+   {
+    "file": "0000350049.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "8dafd44846e8a5692487d685d6ee9d6491117ff7177bfe155b55cef457e109ad",
+    "timestamps": "acfd1a574c70bcb6121c2a9fcc4ecbc5850b1243e06426a3b8651fb7576ace68",
+    "absolute": "1867cc7338bff945e272eb02e389990785ac1ddadbb67ac35b9f367ce2547505",
+    "absolute_first_last": [
+     808252226876,
+     809317826876
+    ]
+   },
+   {
+    "file": "0000350050.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "702b3ed00a21bba883867068223dafbe65e6ae16a36e3d0d689ba085db632a59",
+    "timestamps": "758105104dba53dd921605ef0123ba71466989d8e54c92263b1114e2e142ccf7",
+    "absolute": "f0368ec06d8367478c4cf320ff83ba5c4a8401d4e15bc95da6ed9894e403d19c",
+    "absolute_first_last": [
+     809323160209,
+     810388760209
+    ]
+   },
+   {
+    "file": "0000350051.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "e85bd8fcc8aa1a10ce27ba41a863abcca0dafe17d5dd3cb1c3473a082c559ec2",
+    "timestamps": "4c77de02930379046333713cbefd264ecdab465512f7b22817c485fcb6fa179e",
+    "absolute": "514a99196948b05506dbb1ab888592b8166ac5fb9c8d9729fcc4ed11ab5ba744",
+    "absolute_first_last": [
+     810391960209,
+     811457560209
+    ]
+   },
+   {
+    "file": "0000350052.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "a9cc4e82df3c839b61bbd32233eed6eec6264a3f0adc50aade1aca8682f2384b",
+    "timestamps": "f79674c99e3d74fe64c46f0ec68dbc751711bdeb8185e1ded1c0b6ed28030f41",
+    "absolute": "ea362eedeb73e119306138fe42673b39891ba5cb4aa5a8ab93eb450832058608",
+    "absolute_first_last": [
+     811461293543,
+     812526893543
+    ]
+   },
+   {
+    "file": "0000350053.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "80abb0f0adfa966b2bbf287262e90abe0d768a19b2502b0b16e5cc16dc752bdc",
+    "timestamps": "f4e46ae34b84a1fbc87c52ce5ac28d64c864bf37485a65fb437dd85c5dc282a9",
+    "absolute": "5db742e3e5c025d328aa244bb8beacd57b3b62e943b0118d4eac45cc53b213d2",
+    "absolute_first_last": [
+     812531693543,
+     813597293543
+    ]
+   },
+   {
+    "file": "0000350054.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "5e338ef47cef785b419203f14f3632d5a17be63d1bcf97f62955425ea7b170ee",
+    "timestamps": "56f7cffd632f8f88e94c7e7d85272d329d9e1ed2aad1cb76fa6754e8a1c282e3",
+    "absolute": "3ff144873e076c4d89b297c30b9403b02f0942fb8fabce9124ff9ef21d44e2c2",
+    "absolute_first_last": [
+     813602626876,
+     814668226876
+    ]
+   },
+   {
+    "file": "0000350055.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "62c3648304a05f96eec2998646d4784f5ab0049f4458578424c649907fb754a1",
+    "timestamps": "7dbcc9f5b69bccef0b7718c3c4f424e3d381616132233417029e676702821c60",
+    "absolute": "9eb62eaf87cc1100dee37660ed93b971dbb24191e9a58d7ce2184f74bfc568d1",
+    "absolute_first_last": [
+     814672493543,
+     815738093543
+    ]
+   },
+   {
+    "file": "0000350056.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "64fd8464dfa50c66d8135b5020964bb8a2fbf84ad9ddd81965e522c2945bcb5a",
+    "timestamps": "d6dba00a8d0f6f81b74b136139ddfea4de4ff877403f03adc23a9bbb01044a89",
+    "absolute": "fe161d95a8a7c3940540d30f9e45422b3d069e298d26e828f02550956d46b2a2",
+    "absolute_first_last": [
+     815742893543,
+     816808493543
+    ]
+   },
+   {
+    "file": "0000350057.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "a56a9b2fe8b876ff912904fd6428e78af1e075709b8d1dd6769ac7422e2597f1",
+    "timestamps": "eab5d3ad47f2dc13996e9a8eab07e22c83cdd9f2a456a2461728c1ec53b861c4",
+    "absolute": "e2acfff27716b1d5c6c92c58d7e8c0954f15aa8fe520e8da6cb19df0a92ec878",
+    "absolute_first_last": [
+     816813293543,
+     817878893543
+    ]
+   },
+   {
+    "file": "0000350058.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "bdfa6ef927fa47ce8e43501df7cafc4f4e4ad8f2573d13fbc83bf299d16adc93",
+    "timestamps": "8727f6898f170419a94df71760d2bec7436950acef220b7904608113dedf1705",
+    "absolute": "c0c9f1d66788f6153a318d9851d7740a9aa74c3d096dca95e6461befeb4d0320",
+    "absolute_first_last": [
+     817883693543,
+     818949293543
+    ]
+   },
+   {
+    "file": "0000350059.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "8bc1e4734bf6b29868f60c0424cde56ce6c4592784e2a0b2ff81781f83537b64",
+    "timestamps": "95c9f97b844b724df931199309ccb590ff95fd2237fe1ed0ed881ab3e3098797",
+    "absolute": "e00408b389de85e15c6a4fe4dd3bcd7a98dd19326833ab161f15a8f066392e6c",
+    "absolute_first_last": [
+     818954626876,
+     820020226876
+    ]
+   },
+   {
+    "file": "0000350060.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "497ed4e586df940473fb1451bd6504ebd97cf15f38266bb8b92816d5649836aa",
+    "timestamps": "8d8df6ef4811c268a87f0d0cdf23e45f28eff5546921e3def36db8269649c1dd",
+    "absolute": "ff89a3d9cd47313de48d0ed73dd1614d6c714ad6944195abd3e74d7d11e348a1",
+    "absolute_first_last": [
+     820023960209,
+     821089560209
+    ]
+   },
+   {
+    "file": "0000350061.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "61c692b297d5f39349cf83d691eb21d832981c15f69825425a3bd2c8821aac9d",
+    "timestamps": "2403453ba3cfd2837283c059105008f1a6df0fc3375c1b1863c14c9c16d6c91d",
+    "absolute": "b30ab2a5c48c8283780d4a0de2f694cead9f3ee79f7ee6497fcaaf2c3690f73a",
+    "absolute_first_last": [
+     821094893543,
+     822160493543
+    ]
+   },
+   {
+    "file": "0000350062.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "7506668de6f9db55809b55c1ab3841e76dd80c9c88aff1177bfaf5d216ab1b17",
+    "timestamps": "c444569e6bc175ae74488822779b8b6bda63a1f5c253db2eb26c25e2fa5dbe3c",
+    "absolute": "15d72f7b4d39866ebd15b2cd483ee7fa8f74ab5463756502747b8cbafb505da8",
+    "absolute_first_last": [
+     822164760209,
+     823230360209
+    ]
+   },
+   {
+    "file": "0000350063.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "11754103a4735da75cbab933e4170df6a61d6c4424f4e8a5b99b35415289fa72",
+    "timestamps": "f063eca2b52b537e76f2c96c2ab17e613d947d9b44f314ce93fe69fac0058b62",
+    "absolute": "05e547c81e891a43486c18f93490c6db7bee08b457464571705f212c11cf4541",
+    "absolute_first_last": [
+     823234626876,
+     824300226876
+    ]
+   },
+   {
+    "file": "0000350064.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "201a9514ece2bc6331127a29c85af6b25e5eed5fa49af7107077817caf8f717f",
+    "timestamps": "42da88d2925510f920b87cb3929cc368270374194905bd4ddf691e9f7bbec147",
+    "absolute": "8b22a03d011459df9baa3706738bb7277747f0d0b7ff26e9a7019b6ba90e77e3",
+    "absolute_first_last": [
+     824305026876,
+     825370626876
+    ]
+   },
+   {
+    "file": "0000350065.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "c057fc8349041454265feb5c647532b0a320d0668e58f2ce8f4b3695fd385ad8",
+    "timestamps": "c5ecb212dd76fef3ab076f93581009428f1339ba559c3323aafe203da9b6ccab",
+    "absolute": "252b71074816078e76ba93380a992dc2ba2c493284d3154f2151dc68ff8b27ae",
+    "absolute_first_last": [
+     825374893543,
+     826440493543
+    ]
+   },
+   {
+    "file": "0000350066.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "c4650d67ffcfdb44f31dd7a8439e6057b64e168ff60bec6d0973ad4ec568b733",
+    "timestamps": "08c94a2d4894775e877c3c4ca8b668da847cc47c224ffd015348f9539560d90d",
+    "absolute": "89acd529eaf48f8eb16f07551786804213fbc98d0225423e90fb0865a87a37ad",
+    "absolute_first_last": [
+     826444226876,
+     827509826876
+    ]
+   },
+   {
+    "file": "0000350067.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "51460da9181185392317553ea6128f0b574655cf1ba6f48609e07dc15fdcd935",
+    "timestamps": "9d8825edf85ce587a18ee480962e7b011029aa53ae9d0dd1132f40935825df01",
+    "absolute": "b29427cabec54a4659e3d9de8d6882b8ddd54917eac3bc1043dadd17d5162a82",
+    "absolute_first_last": [
+     827514626876,
+     828580226876
+    ]
+   },
+   {
+    "file": "0000350068.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "46bc9e77772efb4e64fbb5c2ad5148c869e6fabcc5ebb6da121515dd60ed0562",
+    "timestamps": "b480e680bc23011d2f7e65020d52f0a6b49b13c283acedd9486d3c49b1724245",
+    "absolute": "1b3115ad48f24025704468c8312583596b4f4b7301f7ef74cf7597a14d9620c7",
+    "absolute_first_last": [
+     828584493543,
+     829650093543
+    ]
+   },
+   {
+    "file": "0000350069.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "a5793df18b5881ceeee79a757cd17ed0f50e8a0431b955378bcc19d138bc08aa",
+    "timestamps": "6519f3f60ca025a8a7010055ea1804513e9bd2b6763b475fca2230877e9e4746",
+    "absolute": "b703339aa93aec7fde7a15c3fc418c23ec3c543060ce4d45c48f3732bc4fb38c",
+    "absolute_first_last": [
+     829655426876,
+     830721026876
+    ]
+   },
+   {
+    "file": "0000350070.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "4404277db0bdedf997c10213006525bdc904a8065eedadbb692892fc5abaaf5c",
+    "timestamps": "c3e551370969419dce5d1189691642330002852ec4de07364caf276b041b09b4",
+    "absolute": "52a1b2c321a6e2eaec3e74a4a05e7f5cfb3451c01f5daad222a10be8be9d3cda",
+    "absolute_first_last": [
+     830726360209,
+     831791960209
+    ]
+   },
+   {
+    "file": "0000350071.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "399e75ea8dff05c63f2c2eb23a55f66f3c946dd643923e97ec80ec132a09e20e",
+    "timestamps": "d84605379756d6a1d61fee5ebe76e5cba5151e6ef36adfe5278ad1004a07a4e9",
+    "absolute": "01204b715dd635fa80955fc0c82cf911b929735c78e47cc740de4dac1087bc6a",
+    "absolute_first_last": [
+     831796760209,
+     832862360209
+    ]
+   },
+   {
+    "file": "0000350072.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "47209987181a10e9bfe1c061788101b78896c56f43c61e8c2b2de84837f9bce7",
+    "timestamps": "93f783fc0e318f4c1546478860a1c764d24e3ac4b37980e0a9f61a6862f90881",
+    "absolute": "cefa381bafa60dd38f068322fc80222f7353521590f8f509fe4dcc0504225699",
+    "absolute_first_last": [
+     832867160209,
+     833932760209
+    ]
+   },
+   {
+    "file": "0000350073.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "904d9de02f6ad6afb115f3726d923b988c024683766b8b8f39c8000c57e0c8fc",
+    "timestamps": "7d0d08302a28942fcc9e45174cb2b0d955419b7d4d3c8529536c04d46095a71f",
+    "absolute": "3143fd9e9ac15d82d6ce1ca7cbd10f973a837c9e95046a049f3d29d3536ee6cf",
+    "absolute_first_last": [
+     833937560209,
+     835003160209
+    ]
+   },
+   {
+    "file": "0000350074.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "8d8a0918c9f12cb8b03af95b6679659c1ca414d39518c4156faa0cbfee6e2b49",
+    "timestamps": "316d81f019f797572c565b77a218a960cfe4fbd7c659cd07ad7407b39a44fac5",
+    "absolute": "22b807f8097d740418985a1fb9642d1ab4b22cc34df79814e9c772de709e583a",
+    "absolute_first_last": [
+     835006893543,
+     836072493543
+    ]
+   },
+   {
+    "file": "0000350075.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "d760eb0f0ebaa488801f0ec4826235e35567ac062d8e9f1c7a07d0aea1028dcc",
+    "timestamps": "b144eff8a968b917d126070c37cca050aa3da174220a25bbc598b5836845f216",
+    "absolute": "39639fa0b71f972c139eb49008c278aa8dd212f720517f4a8ac61db99c4e39ea",
+    "absolute_first_last": [
+     836076760209,
+     837142360209
+    ]
+   },
+   {
+    "file": "0000350076.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "187d9cd09319e889e29ce13447346153a32400543254f369f331bbd9847625cc",
+    "timestamps": "22d2574a8fa0550fd419deea480c66a36885c253685e094db914e06291659644",
+    "absolute": "4cd62009a8e04ba884a05fa8e7e32777c1ee9c993d70892e0318ed4de790bbee",
+    "absolute_first_last": [
+     837147160209,
+     838212760209
+    ]
+   },
+   {
+    "file": "0000350077.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "124fcc928bb003741ef24b130912b70a7fca3bb14ce324d4d6f28f176eae1b35",
+    "timestamps": "91657470f0e7d74752af96e389578417591e67c71d2035c5a4b3cb12166a23bd",
+    "absolute": "dc549a9eab490a5311624843ac112d7876d823d5b250dcefa5d6fb0ae7fa4e7a",
+    "absolute_first_last": [
+     838218093543,
+     839283693543
+    ]
+   },
+   {
+    "file": "0000350078.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "a589ac25a90b3054e877e85b2b1c5aac7dfb940b187ef476d516b972d52a1a2d",
+    "timestamps": "f1c499dd45ca16d461c9f7d62f22be513e47cfdf3d37d4ef30d2bee2184f65ea",
+    "absolute": "c9c014bc2bb43f5a24d4cc4640ffe5529497f8d141728a917b6fb8dd67863e62",
+    "absolute_first_last": [
+     839289560209,
+     840355160209
+    ]
+   },
+   {
+    "file": "0000350079.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "a6b1ee84703da6dc484010c5749603de5f6efbfd35ff150b7f66a95e4f6ba093",
+    "timestamps": "7b83e2ea58d1f66fad809c3b4873f83a02b1dabdf88eeb9e7c4ea4839032d5e1",
+    "absolute": "866c6e22741b9ffe16e32f8456c83380a2233d6dfb19728562ac67bd0cadb47a",
+    "absolute_first_last": [
+     840361026876,
+     841426626876
+    ]
+   },
+   {
+    "file": "0000350080.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "ed1c86cee3d58fa0fff085c3a6028a7c149cbe985451e6e5a65663d135408581",
+    "timestamps": "aadd8914eb9066cb8b89dafbba2ad713c295236a3c9f7609eb32ca37dcc427e1",
+    "absolute": "c9992a77f2d37242ef07b8601c260243d000ba03b13a3aab836233b7089764ae",
+    "absolute_first_last": [
+     841431960209,
+     842497560209
+    ]
+   },
+   {
+    "file": "0000350081.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "2a059e2fb0ebaa8d37121f421924ab9d539ec827f9c18be79f65f79738025a80",
+    "timestamps": "54dd705d9cc747a4d7d88c3104206ecb7f4da6860b30b7be1d41a81576e12fb8",
+    "absolute": "6b28d1c30e6e2d975c1b445beca85344d50541554d07eadb31f95d050f1e88d6",
+    "absolute_first_last": [
+     842502893543,
+     843568493543
+    ]
+   },
+   {
+    "file": "0000350082.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "d5ce5c7552dbe86f9d18bbc300b29d5f07f50d1d6f9a18e403c2010f80291ab6",
+    "timestamps": "a9e13cc10bf75dc9d229355ca40b68c1ba35ae68f04e5015dd521e982962d4d9",
+    "absolute": "eaf6ff2206f1e0abc1e4965cec2facf4d6f8d86716d4f9500f45619c5673de08",
+    "absolute_first_last": [
+     843572760209,
+     844638360209
+    ]
+   },
+   {
+    "file": "0000350083.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "6b36719f591a097228b7f49c2affc3e65017acdac604ebdea95b5083df0d9f7c",
+    "timestamps": "a44aebbe033464813ffc677ae12ce01d4cb96145b5b5e5e3cec4df33fc65a169",
+    "absolute": "64abc0af826649dbe5b5d4d15240e242df890ae432c32564ce851c1cf325f812",
+    "absolute_first_last": [
+     844643693543,
+     845709293543
+    ]
+   },
+   {
+    "file": "0000350084.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "ff70aaf810e7c3c78a894a68c49c4bca16ffa5dd1c767bcc7e523a0219ed57d8",
+    "timestamps": "0d648d72bd5628f7248de01d6db6a4f58786058b0f2ddb8377d1804d920f8b78",
+    "absolute": "831632a75836ecab93f275323cb8a6006efb6f6d20b7e177aaad3cdef227ff0e",
+    "absolute_first_last": [
+     845714626876,
+     846780226876
+    ]
+   },
+   {
+    "file": "0000350085.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "7b3892b7b02c620155d4e49bac77cca9430c1b7e44bc1de380822305e4da9a63",
+    "timestamps": "4be7d89feff51b206e8f2ba27e8c1d7b9a2547f5df1a555b457106d9a5761a91",
+    "absolute": "cd5a46cdc7c5fce86d2fb55215ff82b00017435bf2453ee22d0f2565f6c7e1bd",
+    "absolute_first_last": [
+     846785560209,
+     847851160209
+    ]
+   },
+   {
+    "file": "0000350086.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "969bb41e6ca188acfe9b9a8d7b078e0bf8defb284f5658a4ce598480c9ea4605",
+    "timestamps": "82aa0bb557b159e0f0b53c0d59c9e477cd62de35619f5972ce2790528822005c",
+    "absolute": "200501261f03090280a04cc959c4d4ddc11205dac08e57f68211ebf08ef786d9",
+    "absolute_first_last": [
+     847854893543,
+     848920493543
+    ]
+   },
+   {
+    "file": "0000350087.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "a8e1a05ed9e424ecb519513ce6d63fea8aed3163a6a9dd656b1af2b286accbd6",
+    "timestamps": "ff4b6a48b93bf1e720de96003cf993980d4f37c428c4e37c2d2b6fbf27f1c479",
+    "absolute": "318bf1bbc73078e18dca3d110fcb37e0010b72677bbf6fbb57f577ae505702a1",
+    "absolute_first_last": [
+     848924226876,
+     849989826876
+    ]
+   },
+   {
+    "file": "0000350088.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "8812a0b97c94475789643826bc84c098a94fa099ea8ac8abac5d23fde3bea802",
+    "timestamps": "0708316b698f71865c449bc49239198c5b478960da4ee4fd75c6de19059dbc6a",
+    "absolute": "cc67f29e99a2aa60e3375b0ef9a99af3bbbcaed75f8f8f4df775a3cc32cd6a7e",
+    "absolute_first_last": [
+     849994626876,
+     851060226876
+    ]
+   },
+   {
+    "file": "0000350089.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "c5d19fd4c8691a9b804ce310f8f5d5b058185405f402b432ffca68bdca4a8e18",
+    "timestamps": "e292956248466ee053876662bd90ff311f8d7f659a814cda5353db753e07c2c6",
+    "absolute": "955272f594d1dcbe9b118491441567a34609aede8463f23abfcf65efbe7b26dc",
+    "absolute_first_last": [
+     851066093543,
+     852131693543
+    ]
+   },
+   {
+    "file": "0000350090.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "560514f8e6f4fdbca8c3a8155d035ce654ddb587f60bc3b2bd748c33236ba147",
+    "timestamps": "1ced0ffc1d39abaf08b5b6c0904542b5bce038fcaf3e1c572a633b3844fdd19c",
+    "absolute": "84f7770f3e060d8e3dfb77f8c2391324d7478c9494b8d8c3e7c5d88be42fa9d6",
+    "absolute_first_last": [
+     852135960209,
+     853201560209
+    ]
+   },
+   {
+    "file": "0000350091.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "780976e831811c41499de2998857bf8ec83ed659abf8d2392ea40c7e73b5086d",
+    "timestamps": "bfb8e63ce2fc11126026e724d10b2b0950ea3f498ba913ec526bdafb4524642c",
+    "absolute": "9e75a3054462365ab90a2c1bac0186d2a7755013937615af4a00e15748094ec0",
+    "absolute_first_last": [
+     853205293543,
+     854270893543
+    ]
+   },
+   {
+    "file": "0000350092.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "a81e7986fce51c9854fb37709ad1822a19421f52f94ac527f15a93f858771e45",
+    "timestamps": "9620718e8ce7bb7bcfbfeb0c2048fe37abbba6f79366e69393bd98551ed4295b",
+    "absolute": "d7c398ac0b0c095c9df3a33219d1ebd206e128480a4fee28bde239f39b03826c",
+    "absolute_first_last": [
+     854276226876,
+     855341826876
+    ]
+   },
+   {
+    "file": "0000350093.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "fc851256189800d3bb6054efd49283c9fbd2920cb2b533fa1bd7953c94bd7dc3",
+    "timestamps": "9624a1af6650eb54ba30099978e535ceaa0dcb8afa7adac5c35aecf2022f81e8",
+    "absolute": "1f8b8840cf2a9d1ebccbfb67e413611c82c429aadcc3a6da8b0d5d6eae6ef1f9",
+    "absolute_first_last": [
+     855347693543,
+     856413293543
+    ]
+   },
+   {
+    "file": "0000350094.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "7926626e469531ba4263d70907570cb20f652427bc8f1af0289aaea670b9c168",
+    "timestamps": "34f825ccb3e4cdebce7fe9fd923b8640dcd7d32d5501d4e498ba6c6c72a9f55e",
+    "absolute": "a5bd07c8cb5df03bf786ed1521b0a68299077b17a106dcce8ce1102236406bfc",
+    "absolute_first_last": [
+     856418626876,
+     857484226876
+    ]
+   },
+   {
+    "file": "0000350095.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "f8ec7d636eaff4f047ade683f3d8b1f8ef67eacbb597c52b5dab3ef502403074",
+    "timestamps": "8c3e8274ec1408797072fbb057f02b9c666e54cdeec74af0038e8f52583614eb",
+    "absolute": "23d17f44370347d0f32b731a389b56160fc221126b17e24df51f98e40f73a078",
+    "absolute_first_last": [
+     857490093543,
+     858555693543
+    ]
+   },
+   {
+    "file": "0000350096.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "a5ec3c6316db044ebd21dba17be780a07d21b93bf86b833d638a10ad035e9aeb",
+    "timestamps": "64d7f6ca5fa9cbabbdcbac01ebc430b5f0bb4bc39ac4ed1e866da62b06e39a0c",
+    "absolute": "00a56b428ae3d8cc9b3c91fbdac68ba8b4e901f380ba471ff9df6d138c849c9f",
+    "absolute_first_last": [
+     858559426876,
+     859625026876
+    ]
+   },
+   {
+    "file": "0000350097.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "1da93e38c4902381686df3eb58bcdcc35e921407561e9269f6d6f906b43f2203",
+    "timestamps": "e053f32f0d6b60a5f9add7ef02f4c256ec3ff93ea06a42301e58ffc449b1ce54",
+    "absolute": "3bc6d79cb96dadbd81bc572df3d361a51a60710ef6ba9f28f29f417fbe2e2b05",
+    "absolute_first_last": [
+     859630360209,
+     860695960209
+    ]
+   },
+   {
+    "file": "0000350098.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "81ac5faaae36eea3c8e24965a9c44fbb76ca20b63f943c3eb027be1bd2102db2",
+    "timestamps": "8e6dc1f3f161146f360366a6551644d834905a08f0fdbd1bbabfa0f306b0124a",
+    "absolute": "4082edf4c7ebabd724edf5ef6356770cd1544fbba2363241a817dfd67735b01b",
+    "absolute_first_last": [
+     860700226876,
+     861765826876
+    ]
+   },
+   {
+    "file": "0000350099.dat",
+    "shape": [
+     64,
+     100000
+    ],
+    "pixels": "83e9bff598c6789d369bbabf5257133bce87c7bc60ff09b5c33818fa92335f4a",
+    "timestamps": "d3ed9a2787a62d20310b767b5a3646083846424680bdaf5809af12b4d08d148a",
+    "absolute": "37672350c546ff18cc97942cb729e7aaa863ed51550dacf71fece74766540923",
+    "absolute_first_last": [
+     861770626876,
+     862836226876
+    ]
+   }
+  ],
+  "full#21": [
+   {
+    "file": "0000000000.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "6d8abe6b4c5003a80bcd0d9a1218efe7678b15b46f12ed2b881fdfca5fe09c75",
+    "timestamps": "ee1a0c49176586eb1d15db6629bf50b16980800b429f1f92da9f195060d846e1",
+    "absolute": "ccddec7c2e731747e5f5715d7660a029562c2fcee014ed13c2051d0bf5875ed8",
+    "absolute_first_last": [
+     518110813143,
+     519176412477
+    ]
+   },
+   {
+    "file": "0000000001.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "931e8ab02b7aae0cd2423b45df79b133123ddc6002472945ca3350e6aa5516f3",
+    "timestamps": "a5d20f9336127ff260b8a60103b106ce12436ce5b6bbc99e4383dd04e5a5204d",
+    "absolute": "eff1032df13484575ab642e9a9d0e2dcf588640f77e9e1e41a1fc6e8256cb6dc",
+    "absolute_first_last": [
+     519190279135,
+     520255878469
+    ]
+   },
+   {
+    "file": "0000000002.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "7cbfe84b0a23ec96d8e0f37199fd68a69c70a53bbbc28c564b1be0fdb292290a",
+    "timestamps": "2ca449014ed07b9608b2e984c2700f95af864c6edf12ef4975c4d4b5cfa979c7",
+    "absolute": "c2815db24f83eedfc008a6b592f919978f8326850a7f9af3b66316f2332dfb87",
+    "absolute_first_last": [
+     520274011791,
+     521339611125
+    ]
+   },
+   {
+    "file": "0000000003.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "4072182f14307de0330af82f476604b9802cd3f9b70fff98f3f5715040da9065",
+    "timestamps": "9988a7cfd726e7d9261fe11234a47684dc49cbbcf189d1813731c6b130d9acb2",
+    "absolute": "fa5e974e90a07bb2d55f2204fed6e0e96efcbad158baf08ee3ab98bd0aaf2e32",
+    "absolute_first_last": [
+     521352944450,
+     522418543784
+    ]
+   },
+   {
+    "file": "0000000004.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "d9229b4c7e8a364bed7a74eef7bb46171045d1c1d930c08526a7b840517a5232",
+    "timestamps": "afcbdb80785f8c8e6099722fb4e28baf55349eecd596470c049b593a37b9c52a",
+    "absolute": "e00349a945d6b3688cef7ceeefc7549234620abd88c9e8932144ed3428837a88",
+    "absolute_first_last": [
+     522429743777,
+     523495343111
+    ]
+   },
+   {
+    "file": "0000000005.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "632a5ac059605305ca8ea3fbf3041cc7ec2171803b35a87246887b906be92c89",
+    "timestamps": "41928a6de0a6cc3b386a24165f19a7f16597b32bc7db62118a5e4b8cfc36c979",
+    "absolute": "7866ba5a666678f3c6a6d42a7baf0ae7e21ccd9538dc7e5b2b16ef48fde60a19",
+    "absolute_first_last": [
+     523507076437,
+     524572675771
+    ]
+   },
+   {
+    "file": "0000000006.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "4b18cf0c39f5dbbcde4a22a914538e4808fc459cb5c16a42902aaa91546a1e39",
+    "timestamps": "9aed82fb7e9e336cfa3f5ee5b2d9e682ebc7fb2b7e27982e4c7fc6831bc25ec3",
+    "absolute": "68ffd0a89de0c02cd962ebeacc6f074ae4194e95581e6baf800ef9d877452ad7",
+    "absolute_first_last": [
+     524584409097,
+     525650008431
+    ]
+   },
+   {
+    "file": "0000000007.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "cbe19478ddfc1961dbb4b4a7f45782054f413c96152e62474e760eb66da18c39",
+    "timestamps": "050abbf2b8b95c0c04a0f6dc808b5ed1d101f562c6f0bf5e2663ce080e53359f",
+    "absolute": "712cea9e8067fe030c76ddb2cc1d99b7d5a8c5316e0610e14a5955ebbe3a7bf1",
+    "absolute_first_last": [
+     525661741757,
+     526727341091
+    ]
+   },
+   {
+    "file": "0000000008.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "84f9f33fb54114059509e4b4ea4299dbaca3f98780220a57de121ff165b93d6b",
+    "timestamps": "b42e64d7ba0bced50778595d1aefddee92d905613288501da10674666f6d978f",
+    "absolute": "125e902156ab25f290bfcea4cf2a7eaa69ba1931d1371ccfb4877ae538ca897d",
+    "absolute_first_last": [
+     526737474418,
+     527803073752
+    ]
+   },
+   {
+    "file": "0000000009.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "7240b36c10ee2fa124d08c0cc8f65641dfdf0c2c45a8b10cb061742680b41371",
+    "timestamps": "eebbebbeaaeba69938cb20f0673a7d4cb879102435303ff6b4d8a5836888f7a4",
+    "absolute": "7ad3fb51480071d4ac083f0daa41570117562a7ef56cdb10043f880a831c2f80",
+    "absolute_first_last": [
+     527814273745,
+     528879873079
+    ]
+   },
+   {
+    "file": "0000000010.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "ed7df64458ee4e147a1e6413f656ac419e1d9ba4ed7d922df26637a526931d2e",
+    "timestamps": "6dcd7be21c6e0fa0bd2427ce3a795592b98cd3678676d8b9aa13981f85a23ba2",
+    "absolute": "882448cafc43b21211a4d6cde4d731ecc85b3dd230ffd2e72b53f02491cc6127",
+    "absolute_first_last": [
+     528891606405,
+     529957205739
+    ]
+   },
+   {
+    "file": "0000000011.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "c09a317f519322b103c853befbc5d39a35582f303b8dfd373bc2390f58f5ff7e",
+    "timestamps": "a9a68f2616963a46d131e3c783334add907de3e9fef1a55ea2c627b9aa199efe",
+    "absolute": "ade80d1dea0ada4f1f7cf65ed97573d4a5d688909dc332cf8e5721b07d548d6b",
+    "absolute_first_last": [
+     529968405732,
+     531034005066
+    ]
+   },
+   {
+    "file": "0000000012.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "2d17c09dfa5ec220e0cf367210cc3f7b7b572b615b9e9e047081b0cd4b89d272",
+    "timestamps": "33fde24c5cc78dbd8f8d80e64854a829a55032d134c94ceac68592ede43039c9",
+    "absolute": "cd97707eb1d4e4ab4ca054288635be2ed2a92db316db0b4fa3a5b98c821cb3d9",
+    "absolute_first_last": [
+     531044671726,
+     532110271060
+    ]
+   },
+   {
+    "file": "0000000013.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "1233d85b7865da882472377c72d2d9dce92e4c2be2fd1c7c689c798cc7f2b7de",
+    "timestamps": "1069365ae9d6f23d8cea1c11c2fb9c8dc7e28d446ff30f46b7adb59b0728e04d",
+    "absolute": "d2a2b10729b5d69f52b2000e0435de4300d33a4fe66125cf305b95bc95c8bdda",
+    "absolute_first_last": [
+     532122004386,
+     533187603720
+    ]
+   },
+   {
+    "file": "0000000014.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "832ae441a8a03ed7732df0bb739d7c2bccad6cf10371555be8c99674746d7dd2",
+    "timestamps": "2b4a8118dd00b7c92d24d8a0f3d7e5087e6e6d2942bedbdb79bdfa2147c37d5f",
+    "absolute": "a4184266fac24d99eee9c4ae3b6ba80adc68c1a9e1d9ceeaf923fa10d1f365d9",
+    "absolute_first_last": [
+     533199337046,
+     534278269705
+    ]
+   },
+   {
+    "file": "0000000015.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "4ae4953ce02914fb852807af9ef6eb421c85924c22756bb43797aedb025f1911",
+    "timestamps": "0d8219e36232df636f38de8509cd1499cc094e69c60806a25453faa285c2d0c1",
+    "absolute": "6917bf1fd7242afc673d9d598250874c8619e617dfc5f8f2ae69b86bdf762d35",
+    "absolute_first_last": [
+     535701202149,
+     536766801483
+    ]
+   },
+   {
+    "file": "0000000016.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "8d8a7262323d40530d9f44707f0239031d90cb5982fcc22017d75c02a617afa5",
+    "timestamps": "a4a1b4c7d9aa51158850be02c2c36f63153b862d9ed63521f3e149158a2bc5b4",
+    "absolute": "7db721bc867e064902aca8e72641f0f1b9c121d74eeedf47c01898bd5c6e34be",
+    "absolute_first_last": [
+     536781201474,
+     537846800808
+    ]
+   },
+   {
+    "file": "0000000017.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "c5fa937ea3d8f383b546d2d6af28804948d1d6cdb2a68686db2f3c8294edc6c1",
+    "timestamps": "c6adc48669c970aa4bf466e1e61d5e6531abfc2a1a288d42bd5917d6266cdf18",
+    "absolute": "ff8f4fab6632c1c11206f11dd081a95b382b3983771355bdbe906f78025fc130",
+    "absolute_first_last": [
+     539064400047,
+     540129999381
+    ]
+   },
+   {
+    "file": "0000000018.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "6e3f80d91382935d0a6791022899d002015b522196f9a67dd1a24bba1de3408b",
+    "timestamps": "b3a0cad0eacc5548f92e2a23b3a43028cde96fcb281b4b72b0a44013b887b714",
+    "absolute": "5ce7f40ae2c5917a68464e973156ff033e11a8815f2bfce3638feb42e532502d",
+    "absolute_first_last": [
+     540148666036,
+     541214265370
+    ]
+   },
+   {
+    "file": "0000000019.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "83adce8aac61c477d3b1e6e4707c01561040d0299fe1f90b80a5dedf9a0fd915",
+    "timestamps": "b3c4926c7f83e70b58fc161778188d097df90725ef277855b4a96ae8494e1a37",
+    "absolute": "8b5b7b608152e9396f4e403017b4426384bd11fa23a4a8aea13ea92c5aedc31f",
+    "absolute_first_last": [
+     541228132028,
+     542293731362
+    ]
+   },
+   {
+    "file": "0000000020.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "90f4e1f69ccd2355e3fa21c2decf7009c7bb5b7785211f821660bb7242bca9b8",
+    "timestamps": "4074223bc8a4da2d9f55346e537605cecda35deee4eb313d097150248761b0f3",
+    "absolute": "da9dfe00fd2af2a955144ae1b62ac6e04857b4a3cc47191b47bb8206a4986cc8",
+    "absolute_first_last": [
+     542305464688,
+     543371064022
+    ]
+   },
+   {
+    "file": "0000000021.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "f13ff99196b5cb85e49c4aa1f71a416df331daa9e67bff9d6a3da305016206f5",
+    "timestamps": "ec43ea02c50d69dc6e70f798f83bbea40e48bd3687fdfb57c375ebee9952ed00",
+    "absolute": "2e625c63b0824f83971a9fcdbb30b8f37748ce39c6447842b7bec0c9331797ae",
+    "absolute_first_last": [
+     543383330681,
+     544448930015
+    ]
+   },
+   {
+    "file": "0000000022.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "0ba2a7b019271df32a63d7a10432197c548771913b0cbe95834e9136973f3b68",
+    "timestamps": "06b6f321901cc55ce31e73355d48cbcfb1549525723308befae256727d32becb",
+    "absolute": "59b8e18492859e424182d96f5be75642a0d9571ed30926fd033ca4728e94958e",
+    "absolute_first_last": [
+     544463330006,
+     545528929340
+    ]
+   },
+   {
+    "file": "0000000023.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "57f66d92402e7fb473ab8067463113c45333d25e294030a560be75ee6e06b936",
+    "timestamps": "6785d2354710caef9244e44d0b676ffc1174003c53f9a5fd64e11c87570c8652",
+    "absolute": "fc37d4463dbe48b5f88e743d42430394509c555798b240a4f40dd09cf0d01b2b",
+    "absolute_first_last": [
+     545541729332,
+     546607328666
+    ]
+   },
+   {
+    "file": "0000000024.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "3f67fc44affbf837801e181b97adacbb51c4436a349370b98dcd6afbd9d48751",
+    "timestamps": "389cd8bb609aafe026a1d7ddc4e2fda20e24c1918601b5ed6d59e28121d8f3fb",
+    "absolute": "d1c92c3ffd1ea494d2800f09fb3d5e91696be0862da3cb5ea204f9939bb68520",
+    "absolute_first_last": [
+     546619061992,
+     547684661326
+    ]
+   },
+   {
+    "file": "0000000025.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "a6954e646c6c6b1f85570c47dfde1278c91517828b9731c9730fedd959cf95c2",
+    "timestamps": "34942dd631a34973273324e6cc70a0cb94a7d30bbf9fae98863803deebdf64b9",
+    "absolute": "a90c952591f461aa5481dd1ec7ac72c32c53a77643e26443df153d76bfeebb1b",
+    "absolute_first_last": [
+     547695327986,
+     548760927320
+    ]
+   },
+   {
+    "file": "0000000026.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "da97c177650b566a274ee76d565f2e2b2fd130bfdfb62e80202179ba3537de41",
+    "timestamps": "982fc048348c571cc2ea5bce24b6a4fbe88b532006a4177a35cd4806499b7896",
+    "absolute": "0dabee44320e070a60299652e273e05e9ffd6a0328aae07fe155f282b77835f7",
+    "absolute_first_last": [
+     548772660646,
+     549838259980
+    ]
+   },
+   {
+    "file": "0000000027.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "a2ca2bcb585435f5fd642cfd5b3bf0733de7edc305bc4bbdb5ccbfc2854e4430",
+    "timestamps": "c045b31cce388bd2b4853bf8939f882198e6a998d1faf321cad78f68a055d1c4",
+    "absolute": "c8a68bbfb4f377ac3210f9ce191f28a4b98224542dd085789df6300e475f03ce",
+    "absolute_first_last": [
+     549851059972,
+     550916659306
+    ]
+   },
+   {
+    "file": "0000000028.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "51dffd1de24ff5b50ed8581dca9dd4e98430906c230902cf3b55476d18cce1bd",
+    "timestamps": "b5dcafd7b8f77a1b5c035e3debf1317d6962f4dc6c7bed065e464b330288a2a4",
+    "absolute": "138e7c53099794c1fcca3630212387f2dc82eaadb739062aef6fc8252e1238f1",
+    "absolute_first_last": [
+     550928925965,
+     551994525299
+    ]
+   },
+   {
+    "file": "0000000029.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "4633bf25f5e2fbb50318a23c71b661f29fc418fbd4d6dae336dfe6f477bb2bdf",
+    "timestamps": "394ce0392605033ffab0efed4c382fbbaf3a48eff4327c70dddbdf067fa666aa",
+    "absolute": "2c840cf90b3f2556422a226b9c144dbdb3ff8c274fedb5d97c708b5f5b37b117",
+    "absolute_first_last": [
+     552023858614,
+     553089457948
+    ]
+   },
+   {
+    "file": "0000000030.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "ffaba0093d66a177c44278c797b3c1f714608ea88501001757f4fb428dfd8f9b",
+    "timestamps": "c4126950d695c4c3be81c324d8379e38bc631393872af5f212e7f637e9ba5e40",
+    "absolute": "a9070af3579f4529ee06c4bb248abcb43a37f5e45990669ace137ca7485ef601",
+    "absolute_first_last": [
+     553103324606,
+     554168923940
+    ]
+   },
+   {
+    "file": "0000000031.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "c38442625c6878c1cb336bb22644da33b75bec7050dc029417a04775856f57a6",
+    "timestamps": "dc69adf4b214b5f3cfa81e4d3a1c7e05218613ce6d2cb6a1fadc3ae35cd6faa3",
+    "absolute": "b6db732d3827bb03adbb1936c15deba00ecbde9594ca1a1caa145ffe23622ab6",
+    "absolute_first_last": [
+     554180657266,
+     555246256600
+    ]
+   },
+   {
+    "file": "0000000032.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "fa92e9dbf6dcc9b9e68fa33fa8472c404fc37db84535d936aaa1c654b89f5b1a",
+    "timestamps": "0b739e3e152eb41b027d6b5a5d195b5aa0be3e1f34caeda9afd69bcb70b86452",
+    "absolute": "e554128db7d0db1642feedcddab705bd7f60c89a9f62afc0c966778bd9a78254",
+    "absolute_first_last": [
+     555257989926,
+     556323589260
+    ]
+   },
+   {
+    "file": "0000000033.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "12be2cda22e74aa014ff358f156a4215a4ded9f00db97cbdba00c80eacb3836f",
+    "timestamps": "8b677f60d692c09bf8bc74ad37cb3c58c4a8b92316fac6b127f8418688a7beaf",
+    "absolute": "be7f9bc36e2be502693b2b451bdf1543aeb85c63c9d9e0dd5b790ece650bf730",
+    "absolute_first_last": [
+     556333722587,
+     557399321921
+    ]
+   },
+   {
+    "file": "0000000034.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "7b2fcb13a168ef5946a7edc7bdfbfd7be652c79705e0faf8dc7a9e347476bf23",
+    "timestamps": "af4c8aa6d4beddd486a0ce5a698401cd3bee093f97faa4151f988608436e03ed",
+    "absolute": "203b64b6071f19ca9638600ebd0faa3845b2411c963afeea51271ad3c7415960",
+    "absolute_first_last": [
+     557409988581,
+     558475587915
+    ]
+   },
+   {
+    "file": "0000000035.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "631e903377c0f48bd1fdff104eebab8018df8f57faa1f42a20c1f31ddf554e16",
+    "timestamps": "5670f2b3bf25b015e415c4f268094fff908863ee9b23b44a6ce115a638913fe8",
+    "absolute": "03287d909643e6d74e5cf7032c78539f2431ef72110acc56e33d3b2e7c92bc4e",
+    "absolute_first_last": [
+     558486254575,
+     559551853909
+    ]
+   },
+   {
+    "file": "0000000036.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "a31611b88bb8b8874a94380149ef79ad32d820a8852ba3154c50425bcb7781ae",
+    "timestamps": "73b504438b03bda05da5a22555240b02ef7a93a5b2243991517a75d74b7422ef",
+    "absolute": "0ff56643a7573916bd7b68ce096b018c41ebaa147ae577670efda3292bb04187",
+    "absolute_first_last": [
+     559561987236,
+     560627586570
+    ]
+   },
+   {
+    "file": "0000000037.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "3c1866fb9968133d20ad03e9fcf09309b0c9995c94fca6bbaa3f5538408a78c6",
+    "timestamps": "cd7fb15e5432c6c5fb4609e4fa78ceab287843cd903c1c8e2511ac38d3047345",
+    "absolute": "a997bddde249b1667261c15b70ce3efe828ca53cf408c37b9a400981a371d97c",
+    "absolute_first_last": [
+     560637719897,
+     561703319231
+    ]
+   },
+   {
+    "file": "0000000038.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "67c46f76850c3790f43e031558310e48a48c9a1a63da89860b16e31e170e376b",
+    "timestamps": "ac8ac91fc95a3d67d7c501778fb7da1400e9773ce8189d047a0a1ae1705deb2f",
+    "absolute": "b59c724cf13fbf23767b9cc2fafac31b2ecc8369413e8d8cf60c7bd5e2b24e45",
+    "absolute_first_last": [
+     561713452558,
+     562779051892
+    ]
+   },
+   {
+    "file": "0000000039.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "de18457f8ce45ae03690e3f8ddc9d569399ec364fc2279d3f84fd1890d68cc51",
+    "timestamps": "dfd1f9f3f3fd02ed0df365c23dcc2ce82fcd625416d70d2145611f97eb6e3777",
+    "absolute": "a685bc2d2e7dcb81ac7d93b259cf931a6273cf2a2ce95d79ab5d4e2a91a672b2",
+    "absolute_first_last": [
+     562789185219,
+     563854784553
+    ]
+   },
+   {
+    "file": "0000000040.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "2d15356cbadfb8b2fe67afaa54e382ef814f502f4424dab5421961f7bd6a9458",
+    "timestamps": "8ebb793c690dd71b8583fabe45a2208a90274f9321aa2340be5e4916d369d525",
+    "absolute": "689c45f8402646308a5894e5497e61f0dc6cd741d504436c5318d5f8d125c28e",
+    "absolute_first_last": [
+     563864917880,
+     564930517214
+    ]
+   },
+   {
+    "file": "0000000041.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "4290456365c91ac9c0871a501e443961963e9d1a47c5ed402886d730d44c2bad",
+    "timestamps": "a1fbd303d0723956ee4b29c1d11216a9be64a386349bb0bc90231a1299517b68",
+    "absolute": "5e4cc2ab57bac929a8ff0b33053114eccd0cd3a47f786ce87584d3ca6ed89eaa",
+    "absolute_first_last": [
+     564940117208,
+     566005716542
+    ]
+   },
+   {
+    "file": "0000000042.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "3aca444b1c57a9c9c782aceaa493fb229ad145ef0074381042ce1c1fd06f18eb",
+    "timestamps": "70d9ff1c35b32946bea05d1a626172cb2a35a5611b78ec9d528df5b043570ee5",
+    "absolute": "5d8628224930687a6d459a579cfd9dcaf9d8880aab43d57b597dd7a7c81c9c8d",
+    "absolute_first_last": [
+     566016383202,
+     567081982536
+    ]
+   },
+   {
+    "file": "0000000043.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "05014f28365d7d723f58482641563f79458ba25f10c8f4ae95fe6e11d788429a",
+    "timestamps": "590a5447aefa706023c45aa52dfdeba5c62cb3a491801843c619f23c8bb218d5",
+    "absolute": "67ca40e5d76b82d26ac6414a4a6ea19ebda57a76583d62364585b5502bb20c53",
+    "absolute_first_last": [
+     567092115863,
+     568157715197
+    ]
+   },
+   {
+    "file": "0000000044.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "030567975a16617e62ee3f8cc20d9af251349ae11cb43808943577664b61f0f9",
+    "timestamps": "204bdff2abfa7ca5a70a016728e918689591587ce7e66ee2ce3b5697ab56bb67",
+    "absolute": "6ea1b5fa3901b965262d495c410772275217cb86d81760fff76803bd2014d7bf",
+    "absolute_first_last": [
+     568167848524,
+     569233447858
+    ]
+   },
+   {
+    "file": "0000000045.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "26eaa8c94168e955618c316164f8c23730f8ad65c7d8d490cf04b2d83262ef90",
+    "timestamps": "6fc43f571aec9ea0c1a5a9a2450913e2e7f6100d04f8dd818825cab2cde8ffc7",
+    "absolute": "8dba5414fb01ee0ae137fd1122e50439219aa384da30c5f94759874dcd380dc5",
+    "absolute_first_last": [
+     569244114518,
+     570309713852
+    ]
+   },
+   {
+    "file": "0000000046.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "7208a387b69fdee6f224a80496d163d5e20d0b6822d053a82d6281d8cf9b290f",
+    "timestamps": "eab7a18a83db8d85b22843ab79608ec50f9fa92bb401bcf1ac40ad5c50c304f8",
+    "absolute": "fd1edfe46435ad105bc9a675c3f09a869774be77e4a350f1b40619218c506075",
+    "absolute_first_last": [
+     570321447178,
+     571387046512
+    ]
+   },
+   {
+    "file": "0000000047.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "4f8eece598b9ded524850784ab2cc5b850fce0c00aaea57ac3e4b19bab3ca109",
+    "timestamps": "aac3d5fb3f771a9147d1557c9bef00733851bc63d35863059299310437e1ebeb",
+    "absolute": "c58e9597920775913922f707878c81b5fe6e8b6db1f48e41a43b4652d40f3c54",
+    "absolute_first_last": [
+     571397179839,
+     572462779173
+    ]
+   },
+   {
+    "file": "0000000048.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "874927731803c9b06871dbc9f00763431a2cf18eaefb8ec8abb6fd58bd982ed3",
+    "timestamps": "fb45872884301c64017c5e2849068dd355ab601f2cb839c218a8e9db67ef3676",
+    "absolute": "1bfd72c82e075dca11879f9bc4194aebcd27a5eac96535c486245646488d06c5",
+    "absolute_first_last": [
+     572472912500,
+     573538511834
+    ]
+   },
+   {
+    "file": "0000000049.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "79422f18397865295185c62e8743118caf0e3e3a15cc0b358f8a9f460a6abc85",
+    "timestamps": "532d823065e089c81f1e3c355993586753994e9171770fde8ba8de2b6170db8b",
+    "absolute": "c4cd428ea23fa1c6c50c2c383ce1873b054cf4a2d7608d22180268278fadf6a8",
+    "absolute_first_last": [
+     573549711827,
+     574615311161
+    ]
+   },
+   {
+    "file": "0000000050.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "394e3fbb24d8692dae9d47fbb8c47d92d04743f8fb10feee8d8dfdf8cbc556a9",
+    "timestamps": "58fe9cac1d39eefd8c25d15bf65fe53bd7c36e32f7c5230ed9292a6594c78b87",
+    "absolute": "33f352351b251c9b460214fb788e64933aaa940c3399252d53aa51b58eb96e07",
+    "absolute_first_last": [
+     574626511154,
+     575692110488
+    ]
+   },
+   {
+    "file": "0000000051.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "99b3472789dd173456d5a7f3dc6245db1be13c6a8595b0d39c00f9d45b722185",
+    "timestamps": "de87e33b9fcd4787a8fa2672ef58fb5907102e817f68e8528a38b95a7168e43a",
+    "absolute": "31e76ad751bc3f2e4454acc360c826ecbf34e1aaefda47a43c7fd8c5729104c1",
+    "absolute_first_last": [
+     575704910480,
+     576770509814
+    ]
+   },
+   {
+    "file": "0000000052.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "9878b3e438180fe82261ebb5ee6be24b4b48221a9cd407b1e4e730d5df970b0e",
+    "timestamps": "ab381a93a8e2e55cf092e4be500c2625d266f9a994eb6232a1b430c2c255fbd5",
+    "absolute": "cc4231a9927310c862773dc98bac366735edaadbe038b3976ff7d2686612a2a2",
+    "absolute_first_last": [
+     576781709807,
+     577847309141
+    ]
+   },
+   {
+    "file": "0000000053.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "721fc2d3af8c45105e534ae2862f86a9e346854985fcc9fdd205a7d2756e3821",
+    "timestamps": "941a7cc05cad188dee100aea6a7ba13cb18e2c8d63dad8aa87f76fa7baf7a167",
+    "absolute": "6e74e3626903f98ec53e0eed1563eaf299532e8666b5cf6f339247e96e294a4d",
+    "absolute_first_last": [
+     577858509134,
+     578924108468
+    ]
+   },
+   {
+    "file": "0000000054.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "d7dceea5ecc96626f2b0c4dd937b8b079d35c142b9e6215f32afe69e43043a63",
+    "timestamps": "6804c0b680ca7537542d2543c1b2efe92d7bd58a1096acd88622b44b4c507d7f",
+    "absolute": "042f06cae94c65cb50cb19777ec6e620e21202033f507ff7b1583851fb4843aa",
+    "absolute_first_last": [
+     578937441793,
+     580003041127
+    ]
+   },
+   {
+    "file": "0000000055.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "e8c3e01aa54550af0a242c3e84ab4baf3d223b372cbacc013ae859737a34e51c",
+    "timestamps": "95ca7380b3a12da5504cd3574c6273429b615a7f809a9aa33491ae3b56b65ea5",
+    "absolute": "e86dd44a605abd93fc9c246c022b452680221f7363836d66e75460a26d295c63",
+    "absolute_first_last": [
+     580017974451,
+     581083573785
+    ]
+   },
+   {
+    "file": "0000000056.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "4418bf2d2751d51c6480407a32fb34f5c55b3e836fb8dae5b83dee4ede9df705",
+    "timestamps": "8686e2d86596f6982016055d24b48243a9ca79959a71382ecfd521da322442f5",
+    "absolute": "020776a4fa95f5e3e1fb1d32dcf6cf5ce4ff1cf8cd99f63b1d4d2fb13d445ccd",
+    "absolute_first_last": [
+     581103840439,
+     582169439773
+    ]
+   },
+   {
+    "file": "0000000057.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "5f2ea20911f674e832ab4ae5fc61218c678749608984382844262152f2f30e80",
+    "timestamps": "729567b236b5e3d3528b2d24fe2499c523cac31f4b3be5b3839ed8c68e09c5b9",
+    "absolute": "551ff19468c2f103b3edbcbf0774682950e4c2c9aba8ba4e8891ee347b543b65",
+    "absolute_first_last": [
+     582198773088,
+     583271305751
+    ]
+   },
+   {
+    "file": "0000000058.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "212570e2395420582b7b5edd2fa7747c9c66df6703b2e02b672b4ffeb6596d3e",
+    "timestamps": "0980a998270d66b572fbc2d0fc9665e615edafd49baa5249992a9da631289ceb",
+    "absolute": "bf737179fdb2b9c8eb7fbdc4ea6e7df303a5dd3b7a16c5e84b6e9a4dced7d273",
+    "absolute_first_last": [
+     584323571760,
+     585389171094
+    ]
+   },
+   {
+    "file": "0000000059.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "fda8af66fe2a9bd94e37b2b9ff4417bf0ccefa1b940a5c512cee017ef73223e4",
+    "timestamps": "726f11d13099e344550f12a58922a524a5dab6cf89f21138d1069d00924187d8",
+    "absolute": "a44cd46ebdbd443dbe83e47ee6109e43f2e5b5c6d1e79430f5c7f978f3f2eaf7",
+    "absolute_first_last": [
+     586424903780,
+     587490503114
+    ]
+   },
+   {
+    "file": "0000000060.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "9e7e91bab0d87c862308318b5636cd0731dbb72e658ee475e0cc4398fba9f706",
+    "timestamps": "6e3c569156663e1d72d50d0b44148e7d735fef5d763e6a8dbffb344cf0ef85af",
+    "absolute": "1546c82122657aa94c42e93085a40cfb1f7a1071aa747adb03c01720886d0378",
+    "absolute_first_last": [
+     587778502934,
+     588844102268
+    ]
+   },
+   {
+    "file": "0000000061.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "d0624225238a99b7a37bfd65beef6341f95597c5544baa6ed47682d1e6d0574e",
+    "timestamps": "6bd35f4d921307b39445822d24456e09c242917add54eb03f5a510876b7785ac",
+    "absolute": "ce452d4f7c2d54deaf68716bb78cdb41f0abd8cc60f9ae35a9f8a8f415c7a253",
+    "absolute_first_last": [
+     589031835484,
+     590097434818
+    ]
+   },
+   {
+    "file": "0000000062.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "50deeb25f72e04bf015775ae7680c26a0f9ebabad07bc99c996efedc10f786e9",
+    "timestamps": "fe4b9e792fa433fa428ea6402220429e45ddb770a4ed76984e5b06c31fdd8c7e",
+    "absolute": "a8d60949de89cb9291fb578b4a9674b82fd086a7d09e028b5d8ec3cc970a7266",
+    "absolute_first_last": [
+     596036631106,
+     597102230440
+    ]
+   },
+   {
+    "file": "0000000063.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "ed56a05d82f16e4878da31002af517461ff0bffbca6e3bf7c7139efc7b4d6194",
+    "timestamps": "883fefab925d22e548c66782daecf76cc84f22a809acf224eb44bc3ca3eec82a",
+    "absolute": "2be6bb447262682a4a478a7d69102557c64aecf4cbcbdada4a3603d496b139c5",
+    "absolute_first_last": [
+     597121430428,
+     598187029762
+    ]
+   },
+   {
+    "file": "0000000064.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "936990e79912b3c6445bebb5072f7a837aed170313865d5abb9cbad99e982f8f",
+    "timestamps": "4b7e0ae445993c815b83bbcced6dc6a89ce9a6d5ea8adbd5695477c375d550c0",
+    "absolute": "7bbb48f7e1a7dfc360232ed527903f837e581387898743c446dbdc935363ceb5",
+    "absolute_first_last": [
+     598199296421,
+     599264895755
+    ]
+   },
+   {
+    "file": "0000000065.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "86c3c77c1a4d8806fb352c8361ec091fb518583c6b22037d534992a89e6530db",
+    "timestamps": "6842df0095ee7081609cb4133296380909701c0345e5f37e592dea9c938cc64e",
+    "absolute": "ede905de399fb01d7dde8b024ff2b0d19c47397b7348c1426763a0b6919d548f",
+    "absolute_first_last": [
+     599285695742,
+     600351295076
+    ]
+   },
+   {
+    "file": "0000000066.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "9f0dde9a3232a5c8330bc780b055074fff6f1dfa681ceb7f97c79f48b8f08642",
+    "timestamps": "1b6a89adadb1d8da657c4b0c2c3b308a129788e97b10155d39d49a8f3ff1275d",
+    "absolute": "5daae34e74ffc6e652bbf0f5ace77a186bcd61405b0291bf28252cffaa4941bb",
+    "absolute_first_last": [
+     600363561735,
+     601429161069
+    ]
+   },
+   {
+    "file": "0000000067.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "5d55afd10f0d4685cff7c45127b4f8979dadf1bea98ec1c606ccf8e8dd213197",
+    "timestamps": "23298cfb54f9a681c61c61186253e6f60267f3810c4c9858efd25ddee738178f",
+    "absolute": "7dec0068d8bfedec624e55a2ee76ea6ed016da8f9e152940a5b144a94156b15b",
+    "absolute_first_last": [
+     601489427698,
+     602555027032
+    ]
+   },
+   {
+    "file": "0000000068.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "65e5f56e46746b6d7d11e6d77a2e9ae7aa5aad1e5775ca1d2f5a1aef19a01604",
+    "timestamps": "2bc894508b603ea477ccebe06d8d2269ffaf052ba99ab0259b2e37f875031c86",
+    "absolute": "cf60e8d2529be4bef1750bbd9a8cc6c7dbab866ad40be5ef5dfcf3d85b4dc366",
+    "absolute_first_last": [
+     602646226975,
+     603711826309
+    ]
+   },
+   {
+    "file": "0000000069.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "39eef20ae4f290e9c5fbae0a58020f25a0d050c814118b3b9acf7b8ca2a90acc",
+    "timestamps": "5e9948f0c1a0204b4a29dc6cec2efe95e5ac9557ce4d47438adb3698c97c1c52",
+    "absolute": "c6e9397bcf4f2f1c6a4a47db7bf3ccd9811f27117da3751a8c7d151288cbb4fc",
+    "absolute_first_last": [
+     603951826159,
+     605017425493
+    ]
+   },
+   {
+    "file": "0000000070.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "22ab7d898d7e02953286e19d0d01c62bc6a9e811e95faa78135ba3f76a645980",
+    "timestamps": "d0b7d260f1f08bdf39dd9319ee57e59b47852344e3157c0a9d49e8ef2fbfdd1c",
+    "absolute": "d5b4174fe5469b474bd54aec3fc170fb5cb314f6d1bddaf0b2fb3093fa16c256",
+    "absolute_first_last": [
+     605029692152,
+     606095291486
+    ]
+   },
+   {
+    "file": "0000000071.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "f7fa3e3e6e62ca59c6b49d011045d34559ab81114f70bb702df898c67228f5b8",
+    "timestamps": "ba4cc5d0d3bd2deedc4c05b3e0bbf10149341d90f2aec6a91626b0df532e9a19",
+    "absolute": "eba5b7f828ebeb470ae8c9aa4cb2279508d8a2143d05d72bf51e88dbd1006cbe",
+    "absolute_first_last": [
+     606257424718,
+     607323024052
+    ]
+   },
+   {
+    "file": "0000000072.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "cc1736b1e13b760bde8ddcc51791a9994aa5f7a26e26af44d20d87f0834d6254",
+    "timestamps": "1c08302e745317b5937099b78e33421ae52b2b09398a07556cc6ad976cfe5430",
+    "absolute": "c28cceb33b213151f0b0b4f38bd63594004fc2f46315b02c9498e016af3afe5b",
+    "absolute_first_last": [
+     607335824044,
+     608401423378
+    ]
+   },
+   {
+    "file": "0000000073.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "bd038c40abcfcda3342aaee9246adb7d2bb3809fb0c32527e835f23d04d57d7b",
+    "timestamps": "5708828cd90b96984f648e87a8453e3c0182cae429d9aff3476fcaefbc2aec12",
+    "absolute": "6fb32e25c569eb3187cff11c02d30cee624557414a41f1987add208c42367dd9",
+    "absolute_first_last": [
+     608413156704,
+     609478756038
+    ]
+   },
+   {
+    "file": "0000000074.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "d802ff95502ff55e31cf0604eebb453e79c4f65a58928a2fa16873c6d00aa5fc",
+    "timestamps": "6e3a66a97cb50c10d991daf3d8ac7e42bb84b64bc12d14b899a925052312cb97",
+    "absolute": "0c41c5e518d82e9af20c76d346a8ca222f0f7dca986a2b270ecc47abd79f8125",
+    "absolute_first_last": [
+     609490489364,
+     610556088698
+    ]
+   },
+   {
+    "file": "0000000075.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "fea208e60dac5fddecf56c2b419b0e98459ae5d1e3a71527a1ff6e9c144c2204",
+    "timestamps": "2d5356b7dd8436b82fd768f43410aec65196d3a5c5e8c4c40602ab0401c90f8e",
+    "absolute": "0fe52a1d4cb47df16e5ca324f022ddd31c4247e71b59d63fdd89d66a8c376bdc",
+    "absolute_first_last": [
+     610568355357,
+     611633954691
+    ]
+   },
+   {
+    "file": "0000000076.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "9a08ec7f959aa3b85da5fc084bfb18adba1dc12132ee82b39b3a14c3ad732b09",
+    "timestamps": "5d58bf8f5a6c14002a378960050b339cd32a78d83f0ceeaa18d27901104de842",
+    "absolute": "21db1adb7483e52341c706f09f8440d5e7315700e3415724a76ff1311babec7f",
+    "absolute_first_last": [
+     611645154684,
+     612710754018
+    ]
+   },
+   {
+    "file": "0000000077.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "7fd3b6904df6d7c1bd8b3a34662d53e53eedd539a97af2541bec3c97af10f093",
+    "timestamps": "0f67f96b37beb6d16a6cf660266f5e1f53aa1f30d8ce969aca785406c63e6759",
+    "absolute": "98b7bb96822dcb2261127526ff98025c4f769cf4b8c3f113eb45ca2b155524b9",
+    "absolute_first_last": [
+     612721954011,
+     613787553345
+    ]
+   },
+   {
+    "file": "0000000078.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "b7d7a05d38b21a2fb05e2274c22c718aa4c4d0b5687dab95138702f7ca50d0cf",
+    "timestamps": "cc2b86ea6e247dfceb9d5ea6d203e098bf3edb7ffe857737bf289a6815175e0a",
+    "absolute": "3c84af8e6906b9accdcd38d7455a420fca1f1b08328ce7661e2e75c514a2888d",
+    "absolute_first_last": [
+     613801420003,
+     614867019337
+    ]
+   },
+   {
+    "file": "0000000079.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "0cb3b0eb4eb2bbb83dfca90734b685daaeff25bed81dd247f6f02119f2832ddc",
+    "timestamps": "01d078eace5862ed27858e12c4942aa21fe99738aa957e234c237999be6f30c1",
+    "absolute": "3824776836a855c1d5e453dd117f5703be411c71e2d736332fecb9748f8998c5",
+    "absolute_first_last": [
+     614878219330,
+     615943818664
+    ]
+   },
+   {
+    "file": "0000000080.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "697c8a9852b4979e80b88c756c90256b87a7842b1bb8e05493f16443dbbec557",
+    "timestamps": "61a9895788dc130ed2996c2f810c07fdd7eb8fb0fdaf437230f9f5e159cc5f6f",
+    "absolute": "2364e72b33d4f7b4eb74077caee1514ff4f7d4fcd5afacbf40862d33766d23ea",
+    "absolute_first_last": [
+     615955018657,
+     617020617991
+    ]
+   },
+   {
+    "file": "0000000081.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "484542212b31329d3c6f9526e4a7e7b4238d2ba65b2a754c2284b34e2e558ff3",
+    "timestamps": "61363619be8307c7d833a7da643d48bf24a1919d6ca788a0d6bb721fd6bd5301",
+    "absolute": "826f9fdf7342cf98212d9dcd12d076009b8420eafbf06ec23efd8a5fd43ac073",
+    "absolute_first_last": [
+     617032884650,
+     618098483984
+    ]
+   },
+   {
+    "file": "0000000082.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "b23ec1211d68c59fb94e313e514b15dd225e200cc7b13a89d2f486f115344ada",
+    "timestamps": "94b63831207b2e232ab79587ca05d21837fa0e2aa890c995c88872b147c1bb86",
+    "absolute": "c9b46f30d2af6bbc37a9d08a750f9e27d9d315ccb5e204f268272e41a46c46b7",
+    "absolute_first_last": [
+     618110217310,
+     619175816644
+    ]
+   },
+   {
+    "file": "0000000083.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "f1b16473db9a7b1b4ffc7fa5163a508d9abca3b310db258cdb588731d40a9c01",
+    "timestamps": "a702a095ad00359166dccae83a18fff39f88a5939403a40c48e68e42e16ca6f0",
+    "absolute": "d961f1967787ba0edaf6347cc88acce2da9072773e8274d007c3855393adb20c",
+    "absolute_first_last": [
+     619187016637,
+     620252615971
+    ]
+   },
+   {
+    "file": "0000000084.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "e5efa3304e2dd62d20c1647bebd18b98becb5dd6460c2eb2617cc50d265a24e0",
+    "timestamps": "467c5c3a28690d49d42270af3f6e7c82465a2eda43d4ac6bdced494e739fc934",
+    "absolute": "5295079554473822f3bf1f209e33438482f1bea791dc9bd4fe9f9292f55dbbcd",
+    "absolute_first_last": [
+     620263815964,
+     621329415298
+    ]
+   },
+   {
+    "file": "0000000085.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "269bdffe84b41c346a4565001a31d2c483f99f1585c132fa1fdb2594bcf82d85",
+    "timestamps": "86dacf218ae5a583855ee14975effed2efb9b326e1b9f676a4e0f62b3816efcd",
+    "absolute": "22a34806f0f5db721e0975e88ab747a4318ae4c622d01789c210bdd43f6ad6a6",
+    "absolute_first_last": [
+     621341681957,
+     622407281291
+    ]
+   },
+   {
+    "file": "0000000086.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "9c2b8937a46bc7bb9996b4978915f50b49a8e81720f3a08f747cad30738aee85",
+    "timestamps": "b7f9a0013a0bc664453f221ce49630ba288babbed34648329622920ba8d9024e",
+    "absolute": "af867eed7e78e343f455f76202d07b9b841e091010029c8aba1258e230b0505a",
+    "absolute_first_last": [
+     622418481284,
+     623484080618
+    ]
+   },
+   {
+    "file": "0000000087.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "685cd956b810484cc284007449f6d4e9564929f22d7360960e21edb4583ab11b",
+    "timestamps": "ae36a88f42acd4bb3a3e8bf8090fe7ec3fa557e7898ed3e97939f5ca97b4cd56",
+    "absolute": "36ad030c3460aaa4c76410ccdc62bf94567e5bf05b535f78d8814421a7b6cfc1",
+    "absolute_first_last": [
+     623495813944,
+     624561413278
+    ]
+   },
+   {
+    "file": "0000000088.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "c33fd877b694e590350fb276e30b68903beb55c69bcc6d1eb9e96c299fc01a8e",
+    "timestamps": "6643fdd5f89aec8debda8455dec64a7f477ee18a85843090b991d421c645c4f5",
+    "absolute": "e70086053783d25ca0c497518faf139151d790c61a2a94e14e8f0d369a28a02b",
+    "absolute_first_last": [
+     624571013272,
+     625636612606
+    ]
+   },
+   {
+    "file": "0000000089.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "2ea418c02c5cf5d8106771715c1a82e945448b5c99c8d188b0eb17332fe6c574",
+    "timestamps": "6b45c6602591b7b1975f602ae12ce5766d29f584ae47f2fe3820e2033bc8ac9d",
+    "absolute": "abcaac029a11e583aaa2a0c197ce7ace5c5a6ae79f2c989da6dcd8125278f93a",
+    "absolute_first_last": [
+     625649412598,
+     626715011932
+    ]
+   },
+   {
+    "file": "0000000090.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "e4eabf4081d5f22db2df68ae259369521f41732208db57b46e8998bdfce7ce95",
+    "timestamps": "5adac9ef5c354cc03612a6e29ecc6dbb42920cfa79a2cade748e090773e4082b",
+    "absolute": "c073287efbec54802556b3e40bccd740e24af6e717a7df230047b4e22b702b35",
+    "absolute_first_last": [
+     626726745258,
+     627792344592
+    ]
+   },
+   {
+    "file": "0000000091.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "479d31c9b5066132529c9481a3669c97e12c854542f69c4b1d5cbfd00f439831",
+    "timestamps": "32a0cce5999aff3ed3fe9bac0b0a9fdd31eecd7b31c3cba5c0f47feab7d3f07d",
+    "absolute": "958535260b5b3990ef4b4ab550026325b86d90cb1dd99b77b824811147c33ecc",
+    "absolute_first_last": [
+     627803544585,
+     628869143919
+    ]
+   },
+   {
+    "file": "0000000092.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "324934b9ca03dc63b7a5a6a08fec346af6ed3979f775e79520aff7f70f610276",
+    "timestamps": "596518fb29e6eaf9ac9c3fd2832d4e8e01f3dcb60c83314808bcdf350fc97ad7",
+    "absolute": "5bd481fc7f1a73c92ac30e4defb559dd1b6958fab266c15a442a2368b425a719",
+    "absolute_first_last": [
+     628880343912,
+     629945943246
+    ]
+   },
+   {
+    "file": "0000000093.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "852a1eaf345412a8f5c54f68f8c7c0fee3643ddabdb5fa69139556fddb1f0b3b",
+    "timestamps": "8bb51cb53b1754a56446f64ea1665fbf1e4f5b8f76101569a404b2e383f7043c",
+    "absolute": "87e725b5abdc0020fc2cc87549c9b8c970adc01700c46135cbe484d3ae65ef11",
+    "absolute_first_last": [
+     629958209905,
+     631023809239
+    ]
+   },
+   {
+    "file": "0000000094.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "5908b700b279d40cf3c3284fe094f2258c31bd5f220d3ad7ad095f73db6ea686",
+    "timestamps": "3e258e425917b2f656938b49c42e656571c5d788ba34351d4342d2a564e182b1",
+    "absolute": "19afa31edf09224cbea81deb6dce0b1df4e1ed4930a8ee28e4ed474897057e1e",
+    "absolute_first_last": [
+     631035009232,
+     632103275231
+    ]
+   },
+   {
+    "file": "0000000095.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "26a1eacc05f3e7b21fc270d1b7027eefce09d587fadc6d178a4660d084311266",
+    "timestamps": "7b7b1f2517213ae624051d7e8a3d16c9e94cdd7dfbb9954428a40decf51db8a8",
+    "absolute": "36b711f9d529abf5cc256ecd8e5a095819a7b83406624dfe79a829e7e28d8eb2",
+    "absolute_first_last": [
+     632241941811,
+     633307541145
+    ]
+   },
+   {
+    "file": "0000000096.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "72e495dcf9f8d3b07d4debbb7599fd84b073639549866beebfbdb36ba87f34b6",
+    "timestamps": "9d250831f89b37b2604154ec10d6e45882ca3524c1edb443112f7ac88656507b",
+    "absolute": "7fcc24660e7d83f2756763b2913c290e4a86219bf40e38dc38dffcd5b2cd74e4",
+    "absolute_first_last": [
+     633319807804,
+     634385407138
+    ]
+   },
+   {
+    "file": "0000000097.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "b37134fea648bff5d60e6f8ceb0af7035dcb2d9b06cc62cf6d0c955f738c8009",
+    "timestamps": "4f180391cdd0cef7d3d26038d08b0d46d71fecc4d2715d92ffe7c30b953c3f85",
+    "absolute": "77cecdc7906bde44af3f572d7d220dc265f5c82b2b3c7ce5615bf254c020318a",
+    "absolute_first_last": [
+     634413673787,
+     635479273121
+    ]
+   },
+   {
+    "file": "0000000098.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "423dd6375ece3a7bf815e21400fbb32d23ff674ecff17cd75ccc2d768ce9513a",
+    "timestamps": "83aaf8ff3512245d781bdebd919e5d94140fbebebb9877923e4ca429bc639633",
+    "absolute": "2ae7369399ee9bce7bf70bf5c0f1d4c7cf685d7e0aed9783106b7cc035ae6e5c",
+    "absolute_first_last": [
+     635499539775,
+     636565139109
+    ]
+   },
+   {
+    "file": "0000000099.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "50d5def205255e1bce3d7521a89d0df06a7a20440e5c8614ac492885829af43d",
+    "timestamps": "c72b48ef65da99e6f56a06ebffdf7921308b5a5317c53573c735331b6de4a604",
+    "absolute": "ef480656afe308b47e70b87286408afcbf50b9490843e81cbc6970128fb632c6",
+    "absolute_first_last": [
+     636717672347,
+     637783271681
+    ]
+   },
+   {
+    "file": "0000000100.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "6f4e388031ba3785de37d9430cbc79fe38bf722a1f538653e1aba4c0c71c70ef",
+    "timestamps": "e36b7619c6259dd417b4cd322d89d5fe91dcf377092a334947af3c849e6f9b98",
+    "absolute": "107baf6a255ce33f6b08ba41ea312455752ad9e9980e3745222c81aac268f8c5",
+    "absolute_first_last": [
+     637807804999,
+     638873404333
+    ]
+   },
+   {
+    "file": "0000000101.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "7947b3271d3a5cb7283287163d8e1d969e310bb532795e96f2a2126f76812137",
+    "timestamps": "ff1b1df13643cf3665570a2e497315a9c124ce98ef2af5f581a647d0013b1c65",
+    "absolute": "787c913b63ef360d02141220465942d7d0568d2f3980e297216c430fb043e3fc",
+    "absolute_first_last": [
+     638889937656,
+     639955536990
+    ]
+   },
+   {
+    "file": "0000000102.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "c897d0414180ea8e57f24a40cf3e50be10ff0cafcf9302eebd7c3e49b6e9aeab",
+    "timestamps": "993a5a29af9b0df71e209926c743a2026e29c6edcfdcafe294a55abfea859bba",
+    "absolute": "3c90220fc8a21dba9e99ffe6ba2514740712a85889fa2d1ce80303324945a6d8",
+    "absolute_first_last": [
+     639972603646,
+     641038202980
+    ]
+   },
+   {
+    "file": "0000000103.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "557ddc05641b867b06071fe74fecfd9969e878dc24c023673edeaf42cb167657",
+    "timestamps": "e235a69f04c2303bf41e0c8599224cc5b08c7349738bdb483afd66994d21feae",
+    "absolute": "b1cac2661328cf3ab58c78854ff12ca5037e1ca705af095684d0dc514b9c1c61",
+    "absolute_first_last": [
+     641050469639,
+     642116068973
+    ]
+   },
+   {
+    "file": "0000000104.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "9f21044b08b656a004cdd1697bae7e91d7db5712813999bdf781fab4079d3f49",
+    "timestamps": "b1a6cd9afd6cac578d25409ba331ac3e488ecc04cab561faa6dc5fd1d6282947",
+    "absolute": "3c02d5dc3e36b9bdb1632668960b4b9eb8c55d6ac192d027c2741a87da47813a",
+    "absolute_first_last": [
+     642127802299,
+     643193401633
+    ]
+   },
+   {
+    "file": "0000000105.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "f15eaa8690bfba5268b8bacde9dde3c6698dd158bd7218c9c4951ca61c6cd915",
+    "timestamps": "5ec84189cc70174e8e8ceafaa8de2f2269330380bc146b3f95d52a9cde8c233d",
+    "absolute": "e0e95bb5f38942d2a4beef4ba03b949a0625bfac06c393c91bb8077aed8f54b2",
+    "absolute_first_last": [
+     643208334957,
+     644273934291
+    ]
+   },
+   {
+    "file": "0000000106.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "f3bc6e38be87ed8b9e51be1dfa09e1a0aad41cf4d868ee493995279c2464e8a9",
+    "timestamps": "76f32d9fe00645a4455c638ada36dea5cb37d711eac97e0af62ed7a1a6acf408",
+    "absolute": "9f16aa91f6ec63dacca192651f218119a54af03b51abfbf2b1bc7ec7ff4634b5",
+    "absolute_first_last": [
+     644287800949,
+     645353400283
+    ]
+   }
+  ],
+  "full#33": [
+   {
+    "file": "0000000000.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "46ce5d16101291251d556133016a4204f9a31a87e52afab58e5099470bd3a33b",
+    "timestamps": "46872b1953c2f0e73e6e7c974adc6a9b6f78875b268ffb4d0ecdf6eb0a9a93a4",
+    "absolute": "f8d6753b9f1d27f4bbf645949764804a097eed292c0940ccf01b77ba6ce47845",
+    "absolute_first_last": [
+     595256546001,
+     596322145335
+    ]
+   },
+   {
+    "file": "0000000001.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "0c2201dddc77f3687264239b54c04f7b425a9ad1bdb4a8f87422c48b351fc3a0",
+    "timestamps": "028f43ef2336fd3e712afc68f4af24b4421efb2a1090e649fb4e373ba2debbe6",
+    "absolute": "6aea4111d07a4bbd7108a40edda7c24083a3fedb89366d1ca890d97a1abaa2ba",
+    "absolute_first_last": [
+     596335478660,
+     597401077994
+    ]
+   },
+   {
+    "file": "0000000002.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "d3f06d864c5adb17377537ef4be034a7b7232bb702ce24c0e7cf2fdf2a60d9a6",
+    "timestamps": "86a8671843049b7a9fa958f42b11bee7c4437ef8d38fe3b940c7b69bfc325e84",
+    "absolute": "db0ef29b1a8c323d67d6e9068ebb637593cf78278fef2a7b628127de79536bf7",
+    "absolute_first_last": [
+     597424544646,
+     598490143980
+    ]
+   },
+   {
+    "file": "0000000003.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "16a1c84a7a64c1337871424733f5223641bee7ad10feeb87523382524ca77b35",
+    "timestamps": "32cfff1359c078c8e159dd5648a444d720dcd062f4ecd9699357d6f47c85a3ef",
+    "absolute": "6a4598e3495182c3047e3a7a654b74c89e38cf6f59198e815d14ad2bb3d42371",
+    "absolute_first_last": [
+     598501877306,
+     599567476640
+    ]
+   },
+   {
+    "file": "0000000004.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "dc64debf515e0563787d9bd79010fbf10b8bff559194cf91f714810cfab01d33",
+    "timestamps": "ed1208572ddbbf87592feadb12cbe95a7cea4326a39bad3fda1191dfac5581fe",
+    "absolute": "3cd74ec99b8d7d56c3a4314c2c2a75f322ed32a0a823d2e8ce06de4a1bf0fcd7",
+    "absolute_first_last": [
+     599580809965,
+     600646409299
+    ]
+   },
+   {
+    "file": "0000000005.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "1e78a2ac79d17ddd9c5239ae3311a932324acbf82abca12b8c05c8172d6e534b",
+    "timestamps": "ee1ff29c3efa1d44e0c5377bb776cc33d0106163e3483c1c4f624bb6c6987adc",
+    "absolute": "b7de6b6df7c59f6315cef08d7861f254499446e654e2bf4739fff768a65c840c",
+    "absolute_first_last": [
+     600657075959,
+     601722675293
+    ]
+   },
+   {
+    "file": "0000000006.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "2ef5c956545623cea5dd1aff9a3d0be05483bf55f83b58079ad050283fa90943",
+    "timestamps": "00d524b73f5bc09cf3f8e5fa3d66680fb4b6fde6af1ccd17297d3e808e0dd23c",
+    "absolute": "49cea81e7944b19530c5f15d6a36a144053305059570e8972b207441d0e6f595",
+    "absolute_first_last": [
+     601734408619,
+     602800007953
+    ]
+   },
+   {
+    "file": "0000000007.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "83961da26f5f7c5fd3d6a3dec2854cc6e9bbb16a47c2aca5925b6b949cee06fc",
+    "timestamps": "32c6fccc73da26fce2d3f1ac9facc2fe19036efb608818ba956c2ae9fc6faad1",
+    "absolute": "448eb605b952de3a8e0ec3307da6972ea1fc206e4f4a80cd0da149b290fdef1b",
+    "absolute_first_last": [
+     602815474610,
+     603881073944
+    ]
+   },
+   {
+    "file": "0000000008.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "1a6be18ea7e0aa497b951313eab6896454c8540352f16dfccc7eb53bea8dd3ae",
+    "timestamps": "e7e7d385eea674cc550027b0ac511cf77cf080fd3129a79803193b14d0ec07d0",
+    "absolute": "547e8eb8f6d406a66514e4928594910f74134bfd26640033fc7e2a34b5720017",
+    "absolute_first_last": [
+     603893340603,
+     604958939937
+    ]
+   },
+   {
+    "file": "0000000009.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "ef1bdb87d43a82651f337d6ec02014aa4a584830791ac5d1b40fdcf0878245c6",
+    "timestamps": "1c2af1908e295d987169b2eb52cc8775db4dae7280c702046385170b7977d0b9",
+    "absolute": "5b1ee6f3158b1560df8d4cec52d4392d96a5114c81c6dd2b302af1b176a19e49",
+    "absolute_first_last": [
+     604969606597,
+     606035205931
+    ]
+   },
+   {
+    "file": "0000000010.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "21a129018ccfce5e7ca994fd02db5b9d7054b89b80fbc52d086a73f221b481a7",
+    "timestamps": "5863efd950110ce73de7a099cde41c96aa4d1246b731efd3aa566fa717a9799e",
+    "absolute": "97acf7efcf587dd416a47ec1348dfcc59e32f49ec419318268f35f8dd58ea17a",
+    "absolute_first_last": [
+     606046405924,
+     607112005258
+    ]
+   },
+   {
+    "file": "0000000011.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "a47faad1c2637e160c5340218e35c2f3df89fc7ca33c9bbd8c17646361b70545",
+    "timestamps": "faf4cf4ba4db6768dd409da4a7183ab6e1f962f15f3f0d144314023d26cb5f8b",
+    "absolute": "7aef122c6eebaecc49ad60e331bdacbe143982aa5a080bef1c7c6b66d3bc935e",
+    "absolute_first_last": [
+     607122671918,
+     608188271252
+    ]
+   },
+   {
+    "file": "0000000012.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "32ba53600447212c40c480f2f3bfbe8df27c20d769caaa30b53987eabfeaab80",
+    "timestamps": "61518cc4b03ecdb239cf36d77b9972a1fcf814d4b650429b2da43b363d589e85",
+    "absolute": "3af2d74f61b287798990dcca2747e0a26da73d87d637658be83bd964b6860f57",
+    "absolute_first_last": [
+     608197871246,
+     609263470580
+    ]
+   },
+   {
+    "file": "0000000013.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "ebdc7935c8fbf49417b020ed323b67be7943c1dacc1fad097eb5bfb2b422dad0",
+    "timestamps": "6750fca1f4bc98746ff5a96f860e886836daedd2ac6ca00cfdd73a3fef150aa6",
+    "absolute": "33dfddc07f97b662488f07ec845286a87b321b96f1c305ccbcd62b0c10a109ec",
+    "absolute_first_last": [
+     609274670573,
+     610340269907
+    ]
+   },
+   {
+    "file": "0000000014.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "ef3b677429d1802138b0a3ffe69bc3858d0fe425af061d55681cad75c2732571",
+    "timestamps": "2a9295d3da83f93d6ba6e7216c6b31d1cb6a80268226b22c93b1b11762a14690",
+    "absolute": "802a377c0b8487d7cd349dff9c52ce10945f57821dc203555ea1c5f061501637",
+    "absolute_first_last": [
+     610350936567,
+     611434135890
+    ]
+   },
+   {
+    "file": "0000000015.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "8b7d40993b66854fa050611d23d9688d5859b0186fa4553116db5f5afaa7afc5",
+    "timestamps": "63611a0464b6c557b8a6eb1738109e6f90913b17f28dcd9740afcb98838a1579",
+    "absolute": "36f70efa20449c71fadeb117caaf0067e385f0d567460049ef5139618f7c2ba9",
+    "absolute_first_last": [
+     612844268342,
+     613909867676
+    ]
+   },
+   {
+    "file": "0000000016.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "9acca83810bec59a4f16af202d3d5c148af07bd06690bb8ac477bfd1a66280db",
+    "timestamps": "e898631ed66c5c0f9adb9bcc0b82db2ddd38d9e3aa689e617b344230b0932877",
+    "absolute": "711d2d7cfeacfe38a6660629e0795b9779cc773e61a0f48302baba4b8b2dae72",
+    "absolute_first_last": [
+     613935467660,
+     615001066994
+    ]
+   },
+   {
+    "file": "0000000017.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "d6621e920f90edbd01d880ea3a466cde6b1b6dfa804f2d0051d7f6be84f66d45",
+    "timestamps": "a63b91eabb7924b3a379f3a03c3ee1dc00bc6306884e78a73b38b27b987c061a",
+    "absolute": "c670c5c8595be1d0173af2b4709ca634ca7bf4feb1552cb4001a093623746392",
+    "absolute_first_last": [
+     616207466240,
+     617273065574
+    ]
+   },
+   {
+    "file": "0000000018.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "a17eacb1235fe2ea1bc7ebd52346b37dde2154d43dda942e2167217119bcde3e",
+    "timestamps": "9879f9b145cef60b099ab3c65f4cacc40974eee68ff2b3ac3d0b9749cb8a58be",
+    "absolute": "7b0567655db1f5296625feba7b98eae17864e501701e634620fa59f340f1790d",
+    "absolute_first_last": [
+     617288532231,
+     618354131565
+    ]
+   },
+   {
+    "file": "0000000019.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "700dfe89492655aefd43f2147144cb8b4cd18f27df36b163fe46b80bf0a3360a",
+    "timestamps": "1ada0f6ba80b756b31441416273d9f8bdef665f1336a48187b21405d66c357f4",
+    "absolute": "fe7d47254053ad000142d20108da715a46d214b406eb840eb7fce0b170906aa4",
+    "absolute_first_last": [
+     618368531556,
+     619434130890
+    ]
+   },
+   {
+    "file": "0000000020.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "86a4772b65d853b95c78982eb7ce86c44ef9aa7b04aa184379cfd0c9131fb266",
+    "timestamps": "0e5febfa10b8300f875f84980fb1d303610f34d5d28adb278c52b0b427991e70",
+    "absolute": "4e8dac32f23188397e5d33a582390a882f459ad4376baee516170fe4a5f89113",
+    "absolute_first_last": [
+     619446397549,
+     620511996883
+    ]
+   },
+   {
+    "file": "0000000021.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "bc250dbd50cb04725157c555f49d94c039a43fb4a9ce51c7f7404cb43734cd24",
+    "timestamps": "383fb3efb8ab56e62e4b165975da0b95a78d18957a56acbbebc623949c8a6c02",
+    "absolute": "4452b407c60d4a67c70f7b942774caa86d44ec92dcdd58c49dfe3de77ade56d1",
+    "absolute_first_last": [
+     620524796875,
+     621590396209
+    ]
+   },
+   {
+    "file": "0000000022.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "911b5f30d6c7d2d909c04b381e354383b47b6f0d1817847c82951b9af87eb354",
+    "timestamps": "535359202cfe8c1b6ba636f21c7316e89fd9373e22475d28391dcb4d54e62e9d",
+    "absolute": "044d026c752b7ea0b55ee375944a1bb29ad32d117061b1bd75888957529947e0",
+    "absolute_first_last": [
+     621602129535,
+     622667728869
+    ]
+   },
+   {
+    "file": "0000000023.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "3a846ab9aa4c890ee670681fa132cf8016c37743a5be94b96a80a5516b0b8abc",
+    "timestamps": "4acaa37c86266e3268683f6ef058c56897e999127b4788c15884bf7ba47fc086",
+    "absolute": "8bc3bdc06ecc3d2ebb9dbecb580189b74e5e2e567efdeefa71e809567880a728",
+    "absolute_first_last": [
+     622680528861,
+     623746128195
+    ]
+   },
+   {
+    "file": "0000000024.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "4ce6c2a3e5490c1d964dcbe3db0384a81593e976ea6fb5599a838ce8e4f2663a",
+    "timestamps": "f6b28c443e5ac36b9222f29a92bbdea84d03cba6ff0dd8a11232be2ff5c32290",
+    "absolute": "471f5a2f0a18a8cc006a2b4fd01de8bbb1fd4379962c61b72b18615e93d86d03",
+    "absolute_first_last": [
+     623756794855,
+     624822394189
+    ]
+   },
+   {
+    "file": "0000000025.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "3584032248fa9caf9800b48020da3a524fb8055632c0878202c9d7df8aa4e15f",
+    "timestamps": "5857792001ccf7b17f68bf3e56d7924d6ba9b4d8c6cf77d9304a4ecf64f0e652",
+    "absolute": "7c0d90f72b13c237472a1bbee2d058c7bcaccb941ba2d5638b9e51120048e75b",
+    "absolute_first_last": [
+     624833060849,
+     625898660183
+    ]
+   },
+   {
+    "file": "0000000026.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "022a9318cae9a4b69a4b6e249fde5bf4d01a7cc92c257090692f69bb7509187c",
+    "timestamps": "37790a164ff90865b4573dbc3c17f964c198dfdaa22f181b19a9c59d9a1b5aff",
+    "absolute": "acdcd785225eb48aaa1c8e504128b5b0c480011bdf3be5b7afcd4640ad884a6b",
+    "absolute_first_last": [
+     625910393509,
+     626975992843
+    ]
+   },
+   {
+    "file": "0000000027.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "a6f320fb659b13ba1675305b37ebc945699dd03be75b2e49e74a7c16f068bef8",
+    "timestamps": "73767f38be41368af491f6f6ce44b2491f4114bbb8e7ba0e1ba6f892fa154e06",
+    "absolute": "4a318319d71f515ac0dfc67614b805ca1de27c41026c3e6b61c45fbda6e2169c",
+    "absolute_first_last": [
+     626989326168,
+     628054925502
+    ]
+   },
+   {
+    "file": "0000000028.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "3084473cd7aa18c7b2203c54a8859ad7441370d5eae60eac5d4c90e3d72dc19d",
+    "timestamps": "0ed477692ae76e0cc8ec2ac5d857f58f6cffb25a03ab0e78bf052c863298b777",
+    "absolute": "665bf7434305bc6323e438323ac8361fcc1925ac951a8d0d7d2b2e37975ab25b",
+    "absolute_first_last": [
+     628067192161,
+     629132791495
+    ]
+   },
+   {
+    "file": "0000000029.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "caff6f5ab63123851935538aef1c986ada652a85d15b4cf8f116875f5b08978a",
+    "timestamps": "eebbe474729ebb0ad1bed908945551af201254684e0d1160c414e0371b2332df",
+    "absolute": "b4117f2d09b8d1658a9b75ef5b68a33d6160bc9435858ed8fb854fe3f920d310",
+    "absolute_first_last": [
+     629143458155,
+     630209057489
+    ]
+   },
+   {
+    "file": "0000000030.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "ae941a8c9e72ab3203f5b6326b4a4d6af7c7393028f6a23bdb26d9d75636a222",
+    "timestamps": "a63171c06d61bb69158ed9692c4892f0d0dc1a106506a366c3a07cf44f8be7b4",
+    "absolute": "4e39f8517e1c088437269f8253aa2458785a4281a381fd48c84752fc998097cd",
+    "absolute_first_last": [
+     630221324148,
+     631286923482
+    ]
+   },
+   {
+    "file": "0000000031.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "85e4b8b37f72954f557c87cdc74f540ce5161f28ecd676495975a2383e019a11",
+    "timestamps": "5276f586dedc8d82798db1b6618fa655b7c257e236d5c02fcc66b09550a6a86e",
+    "absolute": "72d2852dba7be142f3345caf0622a417a489df6118f1f97ab0fb83a79cffc236",
+    "absolute_first_last": [
+     631299190141,
+     632364789475
+    ]
+   },
+   {
+    "file": "0000000032.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "bea79538e66011d9cf4caeab819d078734bc2ca27c49db92512b65a3d502afec",
+    "timestamps": "c7f7c0b63915be692278dc0b32a4bd1fffaf38bef757a7eed8e88e2623ef98ac",
+    "absolute": "fea224e643b382d9230ecf658e4ea2e34e2108ed4cad6538c83de2d4ff5a15aa",
+    "absolute_first_last": [
+     632375989468,
+     633441588802
+    ]
+   },
+   {
+    "file": "0000000033.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "7d1b3d30be28afb5806ad8301a0b53b78dfdb2d86869be9f3b0df4dca7abf905",
+    "timestamps": "c5a3a9405f23cc67de2199b94cecc07e0e53ae0b0f5aa1797ae4104baea0b036",
+    "absolute": "31adb26ba8d9de94f34e6650388f92673ac4a7ff1114b99c84f96090708c587b",
+    "absolute_first_last": [
+     633452788795,
+     634518388129
+    ]
+   },
+   {
+    "file": "0000000034.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "27ec4734f8887188613fe38498580f8bc66b9b53b1391048d669954f8594e3c2",
+    "timestamps": "60972a14cd223be7ed593beb83462fab1c0d71007096a485b6e45862de48d9ba",
+    "absolute": "b2e93980fa46ee69e72bd1281ddcbcb3609ed03b295d58b6c2d3d572abe4000e",
+    "absolute_first_last": [
+     634528521456,
+     635594120790
+    ]
+   },
+   {
+    "file": "0000000035.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "1c716cd25c8d433695d4aeeb1530c9601834e5384e30e2d5ad5f05d8fa8c3fa8",
+    "timestamps": "5a6b259c5bd392606927fa6aefa31f88a6309b70ef4c31dedeb50e90cf4141d4",
+    "absolute": "67c7e0939c9d4461e2875b371ab9743dda5432ddddd4515bac92a0436733e772",
+    "absolute_first_last": [
+     635604787450,
+     636670386784
+    ]
+   },
+   {
+    "file": "0000000036.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "7e0a8f3683c486357f7150d592ec3fd30e8eb6cb7e0ec2985913c5ee151dc824",
+    "timestamps": "e2a95935b57504e2fd535a4ecf581a7f8f7d6deb291bd7f5690feb21a12df1a5",
+    "absolute": "c33b68599cda7f1cdfc2b891bd95707c8d452937d04e1a63821b95bbbc83165d",
+    "absolute_first_last": [
+     636681586777,
+     637747186111
+    ]
+   },
+   {
+    "file": "0000000037.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "b8eb1d54b39b156db1516af3e45c02bf6789dc95c46ae226ad528299087e5273",
+    "timestamps": "0cf960e1fc51020312b7faa898d84bf83e057cc12e8ebbb4cff4dbf1adbe8b8e",
+    "absolute": "c0847436331ca1bbff386829e101a7a88e7e3429b79eee1c9a097af805f4542f",
+    "absolute_first_last": [
+     637758919437,
+     638824518771
+    ]
+   },
+   {
+    "file": "0000000038.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "742c3fce75362dc67486163028f7564cd13204d3d0a9c151e6ecbad2c5c2d7ca",
+    "timestamps": "26d56b74fd94d50c99c34cb3f37ff04ea2883c81d72b623cef1a12a3da1db236",
+    "absolute": "52b3199129c9484a726833c865f88db7aae2e239491402721bc90fdd1c2d6125",
+    "absolute_first_last": [
+     638835185431,
+     639900784765
+    ]
+   },
+   {
+    "file": "0000000039.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "69910b3a0deab2e6ff159ed6c88bd31d4d7e21f2c2a83959a5da0d889d4aea26",
+    "timestamps": "b25558e3bf4aba8e9e6d1a24837e6b4769dd47e50cbb8f1978f1f15334f91dd8",
+    "absolute": "d8deb11c5db7b2e3bc944a6379fb36424ae7910c97908c78d164ef74f35d92bd",
+    "absolute_first_last": [
+     639911984758,
+     640977584092
+    ]
+   },
+   {
+    "file": "0000000040.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "610bf411e94dfb0cbcf89644c2f2d605d971676f8f08aa9a01ca299ad38edd17",
+    "timestamps": "cf5f9bfff69fd415bd565bdd65633b974fe1c941f5e5646957074fb415707e81",
+    "absolute": "f9412b23a010470c47b2962c366e19d97b121edb333f3dcf4bbd5d58f0eae68c",
+    "absolute_first_last": [
+     640988250752,
+     642053850086
+    ]
+   },
+   {
+    "file": "0000000041.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "805a5f7c8d62ed46d1019283042acd745495474315c698708ecdb4a896ccfb7c",
+    "timestamps": "3565f892ae32365bcc81d508aca8ec8865d70d941424e3ccb6c18f040ff7b58e",
+    "absolute": "0a754d45c4c0bcd0d91bea3a0014c72549d6c99c8e2f93508172c77bb4ef2b85",
+    "absolute_first_last": [
+     642065050079,
+     643130649413
+    ]
+   },
+   {
+    "file": "0000000042.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "c8d81669797f36060ab51a75b1a7d9460f342b29abff397fdba75438e2cfe2e2",
+    "timestamps": "f570b818665bd3015ac2692668eba1d0ef080b02ac399cd1127c739f5bc4871b",
+    "absolute": "db5b96b38ed2aa1268f841177beb845ffc99d7a06fb2354595203f1568690dd5",
+    "absolute_first_last": [
+     643141316073,
+     644206915407
+    ]
+   },
+   {
+    "file": "0000000043.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "659ee4d7c4ccc182dda3db53ee5566a43d0b1405b3681d5e97350fe4d5723fed",
+    "timestamps": "1e125bcd5924e4bf36ad4cfe90e06c0c552912055b7bf2c8f84ba4dcb7673686",
+    "absolute": "e55a4655f36cef622e9bcff9b224bccb0487b2c91ab83d7f455a6e05e2c5d2d1",
+    "absolute_first_last": [
+     644217582067,
+     645283181401
+    ]
+   },
+   {
+    "file": "0000000044.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "f324968dc34b6511dbab4ab16d0fd85a955d0477ace730dafbf1e5cd9a88cac7",
+    "timestamps": "a14ea6032766610045210cc30aa58779facec27d7816f9a5c0fc0a0db6673072",
+    "absolute": "e69d9df48b5f1c05bd17e16c44ec8260dd8f1aa3edb564c6277c47f61c70bb03",
+    "absolute_first_last": [
+     645292781395,
+     646358380729
+    ]
+   },
+   {
+    "file": "0000000045.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "67e304fd0b44243fdc816d20215223d95e2ff2164f343a2379913ed8387bc744",
+    "timestamps": "60fd75855cfda96b4623447cc8e7013d577ed81f26b6e49844d4c6634ff290c0",
+    "absolute": "a738e02855bc5bb8e0a67f5b6f271ebb2572fea692cb3692401cf98e0f17e148",
+    "absolute_first_last": [
+     646370114055,
+     647435713389
+    ]
+   },
+   {
+    "file": "0000000046.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "7caf18b8254b9a1a4709e549e10e4fc0bbcfbc92957ae9719ba205fcead64a4a",
+    "timestamps": "ede52b575a6b2d6e8775fd819a34c208f2937eadf01b37549f01985ebe6ec2aa",
+    "absolute": "5545a94175f8d97a4ac2a9db5cc49551a5ff864e19d013358ffed56c0a96090d",
+    "absolute_first_last": [
+     647446380049,
+     648511979383
+    ]
+   },
+   {
+    "file": "0000000047.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "9ccb59051dde6a2abe5f0fa47d92d56352f723429511e86b7c8027da402aae7f",
+    "timestamps": "486591c1565c653ba211df4202a4744627f29bcbe6214d09dd6471780c415762",
+    "absolute": "762ea34329ee31abb8a2c6644a70c77c84b63f92af571c7a1f689dbc2a2fa1ee",
+    "absolute_first_last": [
+     648522646043,
+     649588245377
+    ]
+   },
+   {
+    "file": "0000000048.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "f6e59ddf2803e72fc85e621bf94bd1e8f03f20bd79cd43261ea500c93d107468",
+    "timestamps": "6606591c284634ae86b0b3ac57722983124a061c77a4835a849b85c2cab3e995",
+    "absolute": "13d490ff56c75652af30b5d889049f1e11683f692adf68aab1a4873103d682c2",
+    "absolute_first_last": [
+     649600512036,
+     650666111370
+    ]
+   },
+   {
+    "file": "0000000049.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "88b87ac6d380a94735072d0b1c54d15ab890971f32d2fe47c7bdbaf4066cea7f",
+    "timestamps": "07b29908e92da7822b0a3b38a275a48a28bd71e706e0f688f3023db5e2dfe0ee",
+    "absolute": "1c010dc395c527c8fa4ed121a8b8ea036c4d3430acc9e1382cecdc35ff1525ea",
+    "absolute_first_last": [
+     650678911362,
+     651744510696
+    ]
+   },
+   {
+    "file": "0000000050.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "74b01dfe1bc0ff6d5c35dc49fbeb8adcdf01903af8bdddfa29cb86f2e554a387",
+    "timestamps": "6a135f0fa1fb966e9efa052667325b0c6b7fbbd04db5ffc115285578a4911ff2",
+    "absolute": "8cb73c4b9fb892d89d728f2087c7111787c2927582dde5f96fd31ffe97c892e0",
+    "absolute_first_last": [
+     651756244022,
+     652821843356
+    ]
+   },
+   {
+    "file": "0000000051.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "04d753f9e3ae18eb8dac29cdc0d7cdd1844ea1b0947940ad5396cbc9ada2a385",
+    "timestamps": "dcaf993037bb78cf2caae3f264040e556b96796aa6fc0fb4ec201ed76011a1dc",
+    "absolute": "a5977bbab741bf83f87654719e0d33e4a538d511dd0f6e78fd4134796e8b7096",
+    "absolute_first_last": [
+     652834643348,
+     653900242682
+    ]
+   },
+   {
+    "file": "0000000052.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "e28ab59aefb58cd688cb04f35908471c805094cdb4d39d98b81b8d8fde53ffa4",
+    "timestamps": "d799a352601bc023870b6d01d72c98625dd0033dd00713fcfad83eb30243e74d",
+    "absolute": "25d7e161abd1904f8b4222d93c8291353d194e721e69291b4a04d790abdf5b19",
+    "absolute_first_last": [
+     653913576007,
+     654979175341
+    ]
+   },
+   {
+    "file": "0000000053.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "75360884d8eaf97f05cf646116b73323d380e94f0e99dd8c0f69ee761bb7b78b",
+    "timestamps": "7798cdb26fc71cff4af8151c49d96ec895ea96a828fedf990d4a2a9888cc35c7",
+    "absolute": "91a5f3f52303d232d687eaa71fa5b2afc178f02b568af5862bd9434f7904c8a8",
+    "absolute_first_last": [
+     654990375334,
+     656055974668
+    ]
+   },
+   {
+    "file": "0000000054.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "586947de963f311b6694c907b98b887216b397104c083439b323f659f70785d3",
+    "timestamps": "eae78dd40f82107111153a3e2fc48d3a817787bb0250b5879f255a174b0c7cdb",
+    "absolute": "3d7e478ee3dc35274d53b22576b14fd0bb9559e9e4b2aa104b74bf90daa779bd",
+    "absolute_first_last": [
+     656076241322,
+     657141840656
+    ]
+   },
+   {
+    "file": "0000000055.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "80170f8975e4f6e8d3da3f7b5d2162f813231ff70df6caed541649c692207f35",
+    "timestamps": "7bd1cf56d3c07f11c9c9fab5c715a00d3165bac1537dbec57d9d7a7eda2f90d2",
+    "absolute": "86a7fe2dd5ec613b71f4505bcf8859a4ca1af346201fc1ea9a40a099283e94f0",
+    "absolute_first_last": [
+     657157307313,
+     658222906647
+    ]
+   },
+   {
+    "file": "0000000056.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "98b502831911053336b9c22c81dce70f10c4c7d471aef02f830a398973eb5d3c",
+    "timestamps": "885cce55e11e34326c048a97c9ffd45c1023ba82ee3b7ac663818455d3f7cd4d",
+    "absolute": "c472c3a8d1dd0386239315082c0da41fc690f1007a9e5d30e905a1ee8e13c4de",
+    "absolute_first_last": [
+     658243706634,
+     659309305968
+    ]
+   },
+   {
+    "file": "0000000057.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "0465f70eb864f7a482484df01754f97a1eb31acc2c31f08c31ae8b7096ab9cba",
+    "timestamps": "53152465995fa8dd99c78132343663730792599ca0c3dca587a258aecd0a0b39",
+    "absolute": "3a4b5b91836d12a6ae251a996f3a2510e884ab9e5aeed908527dc354706fcf3a",
+    "absolute_first_last": [
+     659341305948,
+     660406905282
+    ]
+   },
+   {
+    "file": "0000000058.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "0f76475fcde443ea76dd9e9096c8cc6372a56ce95fbb420af3b30fef40c13a14",
+    "timestamps": "84d058bdf4b7d57a936df893d4bce5ff34b87005662e0e5779b2cb587ff63782",
+    "absolute": "de78d588fd3fb29f79d6c3f94d37d5c97daff60a31c5851630bb121ea34e12b8",
+    "absolute_first_last": [
+     661462371289,
+     662527970623
+    ]
+   },
+   {
+    "file": "0000000059.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "2c06561a3c4b0c6f44a91a49f3828a504df061b1711b356bed2c8580a90646e6",
+    "timestamps": "384a1fb8e0ac584d258aa582a9091ee0ee5110f63319a72ca3ff3f8ca1694a9a",
+    "absolute": "aa3bce7fff287afb3b84dc918522023a216a9e89bd9aacc2c05e7ca7b8f9d851",
+    "absolute_first_last": [
+     663567436640,
+     664633035974
+    ]
+   },
+   {
+    "file": "0000000060.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "30a0e818fa070b0a5ea7e392159c3a0a7af600eced679a1949769c93d825e52e",
+    "timestamps": "3c5a13589cd0e17dd1af05ec64511d034a49d99fbe2a2b7fd9db4af1b7057965",
+    "absolute": "724bd3a3d3dc8d3c248f02b12d544c45184949158a8b74be07950a662ec5d924",
+    "absolute_first_last": [
+     664917302463,
+     665982901797
+    ]
+   },
+   {
+    "file": "0000000061.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "58503a74dccdcceed37272e27b7eca20bc05634d3946ad7e1594cb2b9aeaf628",
+    "timestamps": "70aaaca9e1cf451fa69fc7b4c72fc4d5025bd48edbb5459fcaffa1fea8f50397",
+    "absolute": "8facb06bc21f6774f2c5a109911b59fd40ebb6b9015ed4e99cfcfb11bfb84277",
+    "absolute_first_last": [
+     666175435010,
+     667241034344
+    ]
+   },
+   {
+    "file": "0000000062.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "fde632d6ffe5c0cf25847cd33aa392740175731ca308349988e4d05bdbf53cb2",
+    "timestamps": "ac6c6bee7879b7912c9dfbbbc56bb9808eecc0c2a122735d4fc3911cf964e412",
+    "absolute": "c7d819a6bd5329a56a9d7f3df23397fe044e5898eb17f21a6a02c4114ed59b14",
+    "absolute_first_last": [
+     673175430635,
+     674241029969
+    ]
+   },
+   {
+    "file": "0000000063.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "75a33bc7811ea6bdd83c967675264b9cb270d296670d148719dce638c87bda80",
+    "timestamps": "9cbb7ebe92137504a64578c071c443b3872908fdb0d097f130465348531d1a5f",
+    "absolute": "f169458784c54896b6e87cfd7e02e77ece6d46f5a8204d8254fc0b67c66242e5",
+    "absolute_first_last": [
+     674254896627,
+     675320495961
+    ]
+   },
+   {
+    "file": "0000000064.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "acf5b6e10dd9f167ad7d0ad64fe0e8baee10a00c51f0624774acb968b6700a90",
+    "timestamps": "74fe34c2d782fe26695072a5f936a45aca28d80af4e82b571670f167917151b6",
+    "absolute": "af5e84630ef5982e048d67264d0ed7194b0e43af6cd1bac9b69a3e9897159a52",
+    "absolute_first_last": [
+     675333295953,
+     676398895287
+    ]
+   },
+   {
+    "file": "0000000065.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "41daea894367bbcab7c8c732a1e41332c8deb2b71ae9f431441ec1cf4d895dd9",
+    "timestamps": "16df9165c50d105aa95e5737ef545673b3275ebf319fd052c2961f23f9a7d92e",
+    "absolute": "c47effe22c521ed7606357efb7dd066d2fff1dccde3f2c7bd66d37289a1c74f4",
+    "absolute_first_last": [
+     676419161941,
+     677484761275
+    ]
+   },
+   {
+    "file": "0000000066.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "ee1e0ee7b06de635ed264eff1935db56a46a69a6e3c99b6fb8fbfc32e45cb9c4",
+    "timestamps": "5f561dc9d96e4ed8c4f9e8bc426d9dc7fe4e5f1d6557e4fc20e9c6884f8c82d2",
+    "absolute": "4594eb07aabf9ac3c4a1aefe0bcc4772dd8243f463f0a42a97d210506aaf7fe1",
+    "absolute_first_last": [
+     677497561267,
+     678563160601
+    ]
+   },
+   {
+    "file": "0000000067.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "ab5c069815b1756be911689e85a1e34360352be2c6b1fcc8c20ba44dc99a9442",
+    "timestamps": "39406c2f314c91087c86f8a5878021cdc4862983018e564a453cf2f376debd0b",
+    "absolute": "c0cce545e833fc6d8d7282d104665e003ccb1b3b12e58f335b17618c787075d2",
+    "absolute_first_last": [
+     678574893927,
+     679640493261
+    ]
+   },
+   {
+    "file": "0000000068.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "236272aaf36e2ed86ef74fde2655f250b6302712ef9102c6dc0cbabfd057a206",
+    "timestamps": "20f7d4482fc926f5bbd46be324fe871bdeb35b13884026f023a5ff9521562544",
+    "absolute": "ef3c9f334d7177a8ba968384eb7ff338356b18fc46e7dba516a82e9cc8b792db",
+    "absolute_first_last": [
+     679653293253,
+     680718892587
+    ]
+   },
+   {
+    "file": "0000000069.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "21b869881788907cbceb266dcca7b9bffc2e556c145772e558adeb8610117655",
+    "timestamps": "6aff4e42eaff2d24754f38ca3c306ce377069fed8e083c32d748dc835dfbf49a",
+    "absolute": "5b84b51f5eac6629de21996d8ecd348b162d77b8f1480ba6d1184ba5c4c45bb8",
+    "absolute_first_last": [
+     681092225687,
+     682157825021
+    ]
+   },
+   {
+    "file": "0000000070.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "54c89509431c6ae19286eef80e08d095b638d96e52915039ccf69b5294c7acfd",
+    "timestamps": "e4186f318216b90891916404ddf373fff20d27ce7478be7ad4a18ff3039e1130",
+    "absolute": "39b4858dff593fb844385e75ba06a2a9aae16e6fd05d3feb25bd23a6f17bb192",
+    "absolute_first_last": [
+     682222358314,
+     683287957648
+    ]
+   },
+   {
+    "file": "0000000071.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "71492e9279dd0de1dd6d15b2c0f33659a5707018c2b585ca7f1f4639babe7f12",
+    "timestamps": "a2300a1b78d266c3b0e097579f75c474bbb82cd57c963a7d37513a157e211b88",
+    "absolute": "e58365e336c148bc3146eca63548e9d5fe6572be217c3a1353df591f60f3de09",
+    "absolute_first_last": [
+     683397290913,
+     684462890247
+    ]
+   },
+   {
+    "file": "0000000072.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "a4d83d312cc8736c1c89fe75b58bb7fd44ba60be237877e601fdf5377b8fbd1e",
+    "timestamps": "d99a5ba71b39644cad9244c5744aa5b983aa68b22630b80d07b9d4032043b3d8",
+    "absolute": "5895f68ecd7a5be3423698204ceb4f5abccf09c9fa2059689407e1c537867d75",
+    "absolute_first_last": [
+     684605823491,
+     685671422825
+    ]
+   },
+   {
+    "file": "0000000073.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "fa5a9bd0e1bf4e36aefeab3a49e0e616384ec842c07d5c0ec62f34c6eb69444e",
+    "timestamps": "e256ab67f132667b8ae48193a8b456f8fbc19599c76e1f644afd0e646d0ba05b",
+    "absolute": "290f35295d15412016dc4c0c089132bf16f57590a946f2059f358ea9416850f7",
+    "absolute_first_last": [
+     685682622818,
+     686748222152
+    ]
+   },
+   {
+    "file": "0000000074.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "7cccd0930e3d1587c5a11825d56dd8d401bc5398df2ed1fe6ec23295f54fe72e",
+    "timestamps": "ec04b0f30124c52b3321edb68345040a3979d203489f4c30dcb67ea79993020a",
+    "absolute": "eca209171f3524335b38d39c14701d314ef431f0719b469df098bb86fe39922c",
+    "absolute_first_last": [
+     686759422145,
+     687825021479
+    ]
+   },
+   {
+    "file": "0000000075.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "26280c89a34ff5a2099a7712a8bd9629a7d224df15da46e2646c100d96376194",
+    "timestamps": "0f56cb7d4f32aeaa8370a8cdd454afd9942db9931dd0068bc4833b7985c23998",
+    "absolute": "2619e2f9fb71ac5b7e7b90e5d52a1a7ba1494a8acacef8270639b7d029b15a64",
+    "absolute_first_last": [
+     687837288138,
+     688902887472
+    ]
+   },
+   {
+    "file": "0000000076.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "0601395e7290676f874fb769ae3fece2af9b01c0e51b3b7df95d7de4552c713d",
+    "timestamps": "3896ff08c5a1eff7572503b5940085d0968e8d317628a1b98c5d01a3ede6fa1e",
+    "absolute": "c524752f5cd980bf155948b05fa96d7089df6a0781af06ae5bcabfeb37989880",
+    "absolute_first_last": [
+     688913554132,
+     689979153466
+    ]
+   },
+   {
+    "file": "0000000077.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "6cd2703f5088cbbcb549b63bd61ebcb664726b10b97b9049274ea983811fa497",
+    "timestamps": "295f5cbbea457558bdcd6a72a163056f1251e9f477046fb5434ee86b616b05c9",
+    "absolute": "d39ee1c287a9741c6a9c03484c3e6ba575f5368a85ab38c85c69b45c492df322",
+    "absolute_first_last": [
+     689990353459,
+     691055952793
+    ]
+   },
+   {
+    "file": "0000000078.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "4c58a2062f4f5a8850a3a1546e2ec62434f250499fd03c8e300398e74a6e0b91",
+    "timestamps": "b5d8e36d24d7bd24be14a977ba217fea50d2579d975a62d707bbdd3943234985",
+    "absolute": "abe20e2c47daf448dbd1653ef889b8a4b7e381e5c3bda944f0a8432b51f8fb24",
+    "absolute_first_last": [
+     691068752785,
+     692134352119
+    ]
+   },
+   {
+    "file": "0000000079.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "6732f1f54dc7fd8d648ff7befb36db80283df04b7172c04457ce639bb59b8543",
+    "timestamps": "4ba0874082ba6f56766a41735712bbd92c351f8005f2ed5eda8430be75d39c44",
+    "absolute": "4952304e9fc763ff8cfc1e58ddf9419fb2c1bcbe5025db4b63e59a5c3ea65999",
+    "absolute_first_last": [
+     692144485446,
+     693210084780
+    ]
+   },
+   {
+    "file": "0000000080.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "cc3b7a31374f4f64a48ca9d1a993d17ffa63594857cbf5e96ac51cc08ba09fc9",
+    "timestamps": "f32962457a68b3c20a4279b59c5df8b018e4912e61b268d01e682adb8c69a414",
+    "absolute": "9cc3a92f5bbd33b4521402a0b643ee4d136c8da7a0b6cc571570fc2f07b8d9ba",
+    "absolute_first_last": [
+     693220751440,
+     694286350774
+    ]
+   },
+   {
+    "file": "0000000081.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "d41f83596637d96c949ecde674eef85c6f462622589b2557d6b0edcdd3cd0e52",
+    "timestamps": "efeaa53ea640698d7bd117b1b6309b09047cf00148baed31a2592e6d01764f9b",
+    "absolute": "80e0445fbd2a13bac09fc4e24380cbf858b3bb5c71a46dd94da55504c4f05913",
+    "absolute_first_last": [
+     694297550767,
+     695363150101
+    ]
+   },
+   {
+    "file": "0000000082.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "a09560829869be97338b4c497acbd08cf0d25dc7a4226ff2facc5eab780c99c3",
+    "timestamps": "2be7bc46b3e7ba45a9cdf51632fa86160d95795b4f36baf3d535beb36b71415a",
+    "absolute": "bdd03d1b72ce19f9fb9160d5a209e2ab9f0fdcfbb7baf5c47d6495009d702ca3",
+    "absolute_first_last": [
+     695390883417,
+     696456482751
+    ]
+   },
+   {
+    "file": "0000000083.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "d1da9a9ced9c79315bd5a50652439a5c3c6f451d747e7fdf78159160f2efbfb2",
+    "timestamps": "fcb277cb22544934ec842362f01901503ae564b9e7fb1877bd15e41672f7f0bd",
+    "absolute": "94186cbd0db22cb3d48046326aed38dd6e8d078558460145ba5bf6580f9d95cb",
+    "absolute_first_last": [
+     696467149411,
+     697532748745
+    ]
+   },
+   {
+    "file": "0000000084.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "3f2287151ddc7a646aa30d1639a3206e17e4d5f71e2b76f3e2c284bc38138e3a",
+    "timestamps": "26e33e215291a715ac91e3ca4e26e57a0214404e610fea16429f66d4b5aa36f3",
+    "absolute": "83093e8c0c42882933bb269e74382d5b034ec4fc2875bfc4df3d5d8c558d2923",
+    "absolute_first_last": [
+     697543415405,
+     698609014739
+    ]
+   },
+   {
+    "file": "0000000085.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "14d1a9b1db7c59500eb17eaf7a0b051e3d8aace7e8930e1ea00a904799ea60a8",
+    "timestamps": "6ad72822b5368363015da2b4fc431132e0e1eac8ddf49db47dbe9bd62f510448",
+    "absolute": "7492c2ba5b68357d104f312ee2c01da2f05af9794d2d00880662654d7f66de29",
+    "absolute_first_last": [
+     698621281398,
+     699686880732
+    ]
+   },
+   {
+    "file": "0000000086.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "b993ab489f1492714e2330b11690100de1f2fca5f5f0e9774d86056dd6f070cf",
+    "timestamps": "140128521bfaea5c609cf802c867cc35dc591af46c14277b811ca37277280156",
+    "absolute": "6165c49f3d79dca3d9ae0a1b2c9112b5f5a78dda67d6ec0d6ebb619bf7b0e110",
+    "absolute_first_last": [
+     699698614058,
+     700764213392
+    ]
+   },
+   {
+    "file": "0000000087.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "89108e44907a84fe8cda30288f582bfc86b06aea6b8f25acee156dae44ff47ea",
+    "timestamps": "c35cbd4e01ae213a408d4fde96d215a2670d66cad9c0942d080375d7a5cf6cab",
+    "absolute": "c077abe85c377259bd351f98c5471d3421a8a1e34f3b5281a3fe1ce5231260f3",
+    "absolute_first_last": [
+     700775413385,
+     701841012719
+    ]
+   },
+   {
+    "file": "0000000088.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "0ce337f8f612a00f0d2c6f74f6df428b102c9830c7f0568e9617217d28f1be3c",
+    "timestamps": "eccbf985bb76a1af8d538a8ce23447f1a3579cc3303bd67111292938777451a6",
+    "absolute": "4dc859c96648b84fe8d554f9a5af079255c6796f6fd7d77eeec07b14ff7938e9",
+    "absolute_first_last": [
+     701853279378,
+     702918878712
+    ]
+   },
+   {
+    "file": "0000000089.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "e189abf501f69ad09f4650f20a7cd8bdcd60a4f248eb13838efc507816bb5e27",
+    "timestamps": "5d9e554a41f27bedbafb24fb4bb30c5c27e5f3363f37cebc7dbf2caa2e2fa3be",
+    "absolute": "f7e8ab12737a7285a25c803d5bf612c77cff13bb96262e5b48e5f61fa0094c68",
+    "absolute_first_last": [
+     702930078705,
+     703995678039
+    ]
+   },
+   {
+    "file": "0000000090.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "64ce393fb7e05e0ee806908451844c7a424e866310364124936d1d3f9cef9cc7",
+    "timestamps": "1ef0cc84b47b71aa9bec8da194390549e654c9be78f14f8b0f51ae4d2a56f0b1",
+    "absolute": "6c27d4e4e133f0b3af887add2eb6d816ffe8175e505a94ba1fbf3e342f0bb9c7",
+    "absolute_first_last": [
+     704010078030,
+     705075677364
+    ]
+   },
+   {
+    "file": "0000000091.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "df2d7a3f3f7cc4c32af6c7c5327e5848240415cbab4c2dd653100f69cebc8484",
+    "timestamps": "b66d101257a54949b068abe2da96cf9a020cfe17d37e8f8bb660b466892ddb9d",
+    "absolute": "c388ee931f7b366e57d307dca7a4c0fda703f4c07b9ce669f4869ef93c0d82e9",
+    "absolute_first_last": [
+     705086877357,
+     706152476691
+    ]
+   },
+   {
+    "file": "0000000092.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "58c3f48541787fec231b92b441479d9b865cef0ab59ca0fc2aa7d7de2bb95549",
+    "timestamps": "5ce45e888784a722bd5bea77837796ad4da21502de90d754d07f15b2b0b027d0",
+    "absolute": "9cfc99d7db5efea455f0634584ff629c7ae8384b3eebd5444efba390baddd58e",
+    "absolute_first_last": [
+     706164743350,
+     707230342684
+    ]
+   },
+   {
+    "file": "0000000093.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "f5d3f2c723b444c68947a750468700d48c0cb369e2f34f6ede76bc6487174089",
+    "timestamps": "0c63f4fd1207b0bb81a75538a6a52392a2d764ae81620277e37b50fb7997fd42",
+    "absolute": "521b62f58a9cb42924541ed3c0fa0fc97d6873a6cbfcadabe6784fc22d5fd6b1",
+    "absolute_first_last": [
+     707242609343,
+     708308208677
+    ]
+   },
+   {
+    "file": "0000000094.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "fa422785714aa03c8296f0b6c6ca93c2e0abea9ae85af2446bcac61bf06eba13",
+    "timestamps": "e73ae4cd4dafdfdfcdaa4a744a017cc1b5f9964ec695b466de85418985dbc427",
+    "absolute": "7cebfd4b84f4ab60515816f08c322f1e29cfa02d3b9c5854302e64ae85aa1ba1",
+    "absolute_first_last": [
+     708337008659,
+     709405274658
+    ]
+   },
+   {
+    "file": "0000000095.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "73ba77328528fe90cfe92eb2bc3d3532b876da1f2b586c18b9b68cd8969e53d7",
+    "timestamps": "dae9710ac4c6790a7f7c5b25570dac47d6154525655f956d40ccaf86070d286d",
+    "absolute": "0f43b6db609fde55da7f9ef9667964c9f6c47b253e78c69279faad433b31b5c5",
+    "absolute_first_last": [
+     709418074650,
+     710483673984
+    ]
+   },
+   {
+    "file": "0000000096.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "0d7faa5f6d848fedc159882d7a34eb11ae91234ae62e9913323053fab28245da",
+    "timestamps": "aa43327077ba5db083d568e4c18ed74b596ba8a7af6e4fab2715decdb5919412",
+    "absolute": "216fb5f026443080e498ba8d4a6546b1675d0a34f0413b203ff86250b860e20a",
+    "absolute_first_last": [
+     710501273973,
+     711566873307
+    ]
+   },
+   {
+    "file": "0000000097.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "4f0174c0314aa98ceb9208affc59210f3d9891a68c22f3c97b67d9b766dc0d49",
+    "timestamps": "94c4eeefdab1569710c3dc0cb5b1c93f855fdc7047865d64173db98ed4497979",
+    "absolute": "19d0744d689f7d8cc511296d67f452a75dca191b711405e220bec4fdef378a39",
+    "absolute_first_last": [
+     711612206612,
+     712686872607
+    ]
+   },
+   {
+    "file": "0000000098.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "781d1abb0da41e465157d32693e337d8c5dbc3f00d64f86dea4715ee37f31ecb",
+    "timestamps": "0d71ce3caf2daf5256bb2c9f4001cfb07562dd0c7778ddc57be53bf5815b6ffe",
+    "absolute": "e6cd3ea11375587775ff4a1bfcc4e3e7917c92a2ffc95a5e2d9778b1c26f0b19",
+    "absolute_first_last": [
+     712698072600,
+     713765805266
+    ]
+   },
+   {
+    "file": "0000000099.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "9685bc40b9e9ee851fbed29c05f3df1c763aab81a6d5d11a3015b6a820a91b29",
+    "timestamps": "a9b30509823c9df4651efcb871288f46646994d6ebf294c49b0cc4432580da3d",
+    "absolute": "35a89c38d3389d195e3ac64623392143df7e40facd70c8d5f5068b6db9c119f1",
+    "absolute_first_last": [
+     713857005209,
+     714922604543
+    ]
+   },
+   {
+    "file": "0000000100.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "9251e26c43e58130494b1be0a70c5fb8a772880ee52e63d3b8787f22735a2c4e",
+    "timestamps": "62b9d9b35fa6b74e0e5e7e61ecbcb841a820060ee1ce510ef4398aa26da90785",
+    "absolute": "8fd9451d69937ed97c3c54e049fa70855bafa49fa1579e94544ab2d0eddb7593",
+    "absolute_first_last": [
+     714947671194,
+     716013270528
+    ]
+   },
+   {
+    "file": "0000000101.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "c348569df913da40670746a6708b52a9651a32fe50147c3556678a6f98af910a",
+    "timestamps": "1f9de407894d965892d2df4a45b7712f86b82dd5df2b5f5c09eb91938e8c41c2",
+    "absolute": "f6b26e5a3bac72b441f287d2b6860278bb7b40623cf5b45e1a4a0caa8f46edf0",
+    "absolute_first_last": [
+     716029803851,
+     717095403185
+    ]
+   },
+   {
+    "file": "0000000102.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "13306a6cdf392ceb6b4b9e44b2596b7c3a2a6394a758668a878aac33bdcf87bf",
+    "timestamps": "495cab653733b9cb27925e7a9c07b73695e1c5fea8a0b9258640de01f23dacc0",
+    "absolute": "007e7a172357c26dbfbe12014b03e292cb866ad2cba0e849936ddb421801c989",
+    "absolute_first_last": [
+     717119403170,
+     718185002504
+    ]
+   },
+   {
+    "file": "0000000103.dat",
+    "shape": [
+     64,
+     300000
+    ],
+    "pixels": "f17bd3f19154c0389a1c7a33ab94fefa2b35a0d87191b8d16011a9aedd3c4c25",
+    "timestamps": "1ddf04e5d6758a181d5dd000dc42f9c4bea4ccf0775d0b5df8233e33cc313031",
+    "absolute": "1ac03c70bb06c542f5ecd4c18af0f953ee714a5d15a272398655f3db2214f4ed",
+    "absolute_first_last": [
+     718197802496,
+     719263401830
+    ]
+   }
+  ]
+ },
+ "single_delta_t_83_219": {
+  "source": "0000350000-0000350099.feather",
+  "columns": {
+   "83,219": {
+    "n": 1975,
+    "sum": -3944447.463971138,
+    "mean": -1997.188589352475,
+    "std": 20395.506357608738,
+    "sha_sorted": "7a15db1764657956d402692c52ee75ed636c1099f63afac825da71badb2626d8"
+   },
+   "__index_level_0__": {
+    "n": 1975,
+    "sum": 19709.0,
+    "mean": 9.979240506329115,
+    "std": 6.672829808336001,
+    "sha_sorted": "bc755444b8dd7e92520db3e54d2ab7e6bd3f685b606c302cb6ad6a72bb66c3a5"
+   }
+  },
+  "existing_result_in_data_folder_n": 1957,
+  "matches_existing_result_in_data_folder": false
+ },
+ "single_delta_t_group": {
+  "source": "0000350000-0000350099.feather",
+  "columns": {
+   "82,218": {
+    "n": 1225,
+    "sum": -154690.22969055176,
+    "mean": -126.2777385228994,
+    "std": 20265.843935414236,
+    "sha_sorted": "b8a609ffeeb5fa07227f0d898b44b35a46f9ea4f34a1dd30d231b8142456ffd9"
+   },
+   "82,219": {
+    "n": 1509,
+    "sum": -1253306.3325896263,
+    "mean": -830.5542296816609,
+    "std": 19535.324306895156,
+    "sha_sorted": "e1dfd4f1fc8c2256f50192fb2625e9baecda603f023d77fe537f5498871cf08d"
+   },
+   "82,220": {
+    "n": 858,
+    "sum": 589209.8577919006,
+    "mean": 686.7247759812361,
+    "std": 20054.95383240263,
+    "sha_sorted": "0bc2c6efc1ee1bad4eeefba358821667a90b9fb78b8db18e12b5bf2fe9221a4e"
+   },
+   "83,218": {
+    "n": 1608,
+    "sum": -263340.0200961083,
+    "mean": -163.7686692139977,
+    "std": 20426.257467200394,
+    "sha_sorted": "0effd3f10592fb033efef27b198ed4c7b75ae6c1141b0238ae14267350a34107"
+   },
+   "83,219": {
+    "n": 1975,
+    "sum": -3944447.463971138,
+    "mean": -1997.188589352475,
+    "std": 20395.506357608738,
+    "sha_sorted": "7a15db1764657956d402692c52ee75ed636c1099f63afac825da71badb2626d8"
+   },
+   "83,220": {
+    "n": 1030,
+    "sum": 1274598.5412502289,
+    "mean": 1237.4743118934261,
+    "std": 20124.225556326102,
+    "sha_sorted": "3af447180e7a16df35cdbd385bb920e98ee40a06dbb05c276588a0ec59de23c6"
+   },
+   "84,218": {
+    "n": 669,
+    "sum": -416136.43365859985,
+    "mean": -622.0275540487293,
+    "std": 20456.22529601895,
+    "sha_sorted": "1248e44def18f1fb825fddb0d8dd7fdfdbdb023577c8539caf8626b2907dff2f"
+   },
+   "84,219": {
+    "n": 871,
+    "sum": 240573.37774467468,
+    "mean": 276.2036483865381,
+    "std": 20018.287243045765,
+    "sha_sorted": "c6c5a51db29f426a0e54fae5b5f8a425c4d26a365fe060c464d002152ca483ba"
+   },
+   "84,220": {
+    "n": 513,
+    "sum": 1601068.137588501,
+    "mean": 3120.990521615012,
+    "std": 21579.024673528536,
+    "sha_sorted": "98ea2de5582e0593459b1e9d38b672816cef2e3a754ce00656cc13d3cfc90422"
+   },
+   "__index_level_0__": {
+    "n": 2128,
+    "sum": 22463.0,
+    "mean": 10.555921052631579,
+    "std": 6.8345562072572275,
+    "sha_sorted": "1e3df7e9bf98c2bf0347261248a690825d278248fa4fe59de55e14fc47b5a9ec"
+   }
+  }
+ },
+ "single_delta_t_1v1_83_219": {
+  "source": "0000350000-0000350099.feather",
+  "columns": {
+   "83,219": {
+    "n": 1975,
+    "sum": -3944447.463971138,
+    "mean": -1997.188589352475,
+    "std": 20395.506357608738,
+    "sha_sorted": "7a15db1764657956d402692c52ee75ed636c1099f63afac825da71badb2626d8"
+   },
+   "__index_level_0__": {
+    "n": 1975,
+    "sum": 19709.0,
+    "mean": 9.979240506329115,
+    "std": 6.672829808336001,
+    "sha_sorted": "bc755444b8dd7e92520db3e54d2ab7e6bd3f685b606c302cb6ad6a72bb66c3a5"
+   }
+  }
+ },
+ "single_fits": {
+  "fit_with_gaussian": {
+   "83,219": {
+    "index": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "columns": [
+     "Fit parameter",
+     "Peak at -3703 ps"
+    ],
+    "data": [
+     [
+      "center (ps)",
+      -3703.1082426140943
+     ],
+     [
+      "center_error (ps)",
+      0.6024507847262087
+     ],
+     [
+      "sigma (ps)",
+      60.25836258334932
+     ],
+     [
+      "sigma_error (ps)",
+      0.6058986422119668
+     ],
+     [
+      "contrast (%)",
+      23947.693018128517
+     ],
+     [
+      "contrast_error (%)",
+      4348.67727226278
+     ]
+    ]
+   }
+  },
+  "fit_with_gaussian_combine": {
+   "[82, 83, 84],[218, 219, 220]": {
+    "index": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "columns": [
+     "Fit parameter",
+     "Peak at -2556 ps"
+    ],
+    "data": [
+     [
+      "center (ps)",
+      -2555.5165282986536
+     ],
+     [
+      "center_error (ps)",
+      4.790862292318212
+     ],
+     [
+      "sigma (ps)",
+      36.72264350470813
+     ],
+     [
+      "sigma_error (ps)",
+      4.806889000469472
+     ],
+     [
+      "contrast (%)",
+      1136.8412454135125
+     ],
+     [
+      "contrast_error (%)",
+      161.3562265935223
+     ]
+    ]
+   }
+  }
+ },
+ "single_senpop_metadata": {
+  "files": [
+   "0000350000.dat",
+   "0000350001.dat",
+   "0000350002.dat",
+   "0000350003.dat",
+   "0000350004.dat",
+   "0000350005.dat",
+   "0000350006.dat",
+   "0000350007.dat",
+   "0000350008.dat",
+   "0000350009.dat",
+   "0000350010.dat",
+   "0000350011.dat",
+   "0000350012.dat",
+   "0000350013.dat",
+   "0000350014.dat",
+   "0000350015.dat",
+   "0000350016.dat",
+   "0000350017.dat",
+   "0000350018.dat",
+   "0000350019.dat",
+   "0000350020.dat",
+   "0000350021.dat",
+   "0000350022.dat",
+   "0000350023.dat",
+   "0000350024.dat",
+   "0000350025.dat",
+   "0000350026.dat",
+   "0000350027.dat",
+   "0000350028.dat",
+   "0000350029.dat",
+   "0000350030.dat",
+   "0000350031.dat",
+   "0000350032.dat",
+   "0000350033.dat",
+   "0000350034.dat",
+   "0000350035.dat",
+   "0000350036.dat",
+   "0000350037.dat",
+   "0000350038.dat",
+   "0000350039.dat",
+   "0000350040.dat",
+   "0000350041.dat",
+   "0000350042.dat",
+   "0000350043.dat",
+   "0000350044.dat",
+   "0000350045.dat",
+   "0000350046.dat",
+   "0000350047.dat",
+   "0000350048.dat",
+   "0000350049.dat",
+   "0000350050.dat",
+   "0000350051.dat",
+   "0000350052.dat",
+   "0000350053.dat",
+   "0000350054.dat",
+   "0000350055.dat",
+   "0000350056.dat",
+   "0000350057.dat",
+   "0000350058.dat",
+   "0000350059.dat",
+   "0000350060.dat",
+   "0000350061.dat",
+   "0000350062.dat",
+   "0000350063.dat",
+   "0000350064.dat",
+   "0000350065.dat",
+   "0000350066.dat",
+   "0000350067.dat",
+   "0000350068.dat",
+   "0000350069.dat",
+   "0000350070.dat",
+   "0000350071.dat",
+   "0000350072.dat",
+   "0000350073.dat",
+   "0000350074.dat",
+   "0000350075.dat",
+   "0000350076.dat",
+   "0000350077.dat",
+   "0000350078.dat",
+   "0000350079.dat",
+   "0000350080.dat",
+   "0000350081.dat",
+   "0000350082.dat",
+   "0000350083.dat",
+   "0000350084.dat",
+   "0000350085.dat",
+   "0000350086.dat",
+   "0000350087.dat",
+   "0000350088.dat",
+   "0000350089.dat",
+   "0000350090.dat",
+   "0000350091.dat",
+   "0000350092.dat",
+   "0000350093.dat",
+   "0000350094.dat",
+   "0000350095.dat",
+   "0000350096.dat",
+   "0000350097.dat",
+   "0000350098.dat",
+   "0000350099.dat"
+  ],
+  "number_of_files": 100,
+  "collected": "2026-12-10T22:14:03",
+  "daplis_version": "1.4.5",
+  "path": "C:\\Users\\bruce\\AppData\\Local\\Temp\\claude\\s\\180431250561\\scratchpad\\real\\single\\#33",
+  "daughterboard_number": "NL11",
+  "motherboard_number": "#33",
+  "firmware_version": "2212b",
+  "timestamps": 100,
+  "apply_hot_pixel_mask": true,
+  "correct_pix_address": false,
+  "absolute_timestamps": true,
+  "max_files": null
+ },
+ "full_alt_clean_summary": {
+  "feather": "C:\\Users\\bruce\\AppData\\Local\\Temp\\claude\\s\\180431250561\\scratchpad\\real\\full\\delta_ts_data\\0000000000-0000000106.feather",
+  "timestamps": 300,
+  "cycle_ps": 7999995000.0,
+  "segments": [
+   {
+    "files1": 99,
+    "files2": 102,
+    "delta_epoch_ps": -578548996462500.0,
+    "delta_epoch_s": -578.5489964625,
+    "refined_epoch_ps": -578548996481787.8,
+    "saved_centre_ps": -578548996481787.8,
+    "centred_on_peak": true,
+    "phase_wander_ps": 3750.0,
+    "start_delay_ps": -43999953212.29076,
+    "file_drift": 0,
+    "cycle_lag_N": 11,
+    "peak_offset_ps": -19287.709245087066,
+    "peak_sigma_ps": 116.09563841444243,
+    "peak_significance": 82.0,
+    "peak_counts": 275.5,
+    "offset_from": "coincidence peak",
+    "search_window_ps": 20000.0,
+    "stretch": 2,
+    "differences_saved": 3733
+   }
+  ],
+  "pair_counts": {
+   "82,337": 227,
+   "82,338": 582,
+   "82,339": 555,
+   "83,337": 264,
+   "83,338": 750,
+   "83,339": 675,
+   "84,337": 132,
+   "84,338": 285,
+   "84,339": 263
+  },
+  "cycle_lag_N": 11,
+  "delta_epoch_ps": -578548996462500.0,
+  "delta_epoch_s": -578.5489964625,
+  "refined_epoch_ps": -578548996481787.8,
+  "peak_offset_ps": -19287.709245087066,
+  "peak_sigma_ps": 116.09563841444243,
+  "peak_significance": 82.0,
+  "peak_counts": 275.5,
+  "saved_centre_ps": -578548996481787.8,
+  "centred_on_peak": true,
+  "search_window_ps": 20000.0,
+  "phase_wander_ps": 3750.0,
+  "offset_from": "coincidence peak",
+  "start_delay_ps": -43999953212.29076,
+  "file_drift": 0
+ },
+ "full_alt_clean": {
+  "source": "0000000000-0000000106.feather",
+  "columns": {
+   "82,337": {
+    "n": 227,
+    "sum": -256662.529006958,
+    "mean": -1130.6719339513568,
+    "std": 44203.00156826236,
+    "sha_sorted": "806f278fa0f2d6df2ab359fafdea75f4bf3a9b91c87105220cdf8d06ad38e4d0"
+   },
+   "82,338": {
+    "n": 582,
+    "sum": -459956.9320373535,
+    "mean": -790.3040069370335,
+    "std": 46844.04940030051,
+    "sha_sorted": "987d5266647aaad09892a901e348ebab16243c78a402f3b974aeda1a767ab56f"
+   },
+   "82,339": {
+    "n": 555,
+    "sum": -574863.6568145752,
+    "mean": -1035.7903726388743,
+    "std": 45373.36879535495,
+    "sha_sorted": "af73b949fca5a703661ca8ec3d72b6bb4ddf9ecd71437dec6e8463bc12f8fe45"
+   },
+   "83,337": {
+    "n": 264,
+    "sum": 199380.8477783203,
+    "mean": 755.2304840087891,
+    "std": 46524.41015885379,
+    "sha_sorted": "79fe8841b3392343e1fc81e0111af7372a3e6190ffab1da280775156fc274b6c"
+   },
+   "83,338": {
+    "n": 750,
+    "sum": -2955341.0144348145,
+    "mean": -3940.454685913086,
+    "std": 44179.51084201605,
+    "sha_sorted": "76bf29571fb19ddebe9ba494659659a60478e21b0b1d499e610cd6d4c0e613ab"
+   },
+   "83,339": {
+    "n": 675,
+    "sum": -2394780.5475616455,
+    "mean": -3547.82303342466,
+    "std": 45708.1085680577,
+    "sha_sorted": "467e0ab951e49380f489960ea595eec4b19d4a3c6d81e9dd8a20f370205c770a"
+   },
+   "84,337": {
+    "n": 132,
+    "sum": 710570.1377563477,
+    "mean": 5383.107104214755,
+    "std": 51039.33667125692,
+    "sha_sorted": "5d0b668b7c8d43af08a27a41df0cd34a255314609f6beadd6ab0b1e99fe0b302"
+   },
+   "84,338": {
+    "n": 285,
+    "sum": 70392.50849914551,
+    "mean": 246.99125789173863,
+    "std": 45789.05126200399,
+    "sha_sorted": "252f4c3cfb285cee4a924b810c8240645f7533c0a31ed799d028f6b9e1a678b4"
+   },
+   "84,339": {
+    "n": 263,
+    "sum": -180358.3321685791,
+    "mean": -685.7731261162703,
+    "std": 44577.92587281745,
+    "sha_sorted": "d785ea56a781e6ac6e6c70f1b75f6e1d4dcb5dda23ec3f6f36ea8bd12f659d6d"
+   }
+  }
+ },
+ "full_fit_centres_ps": {
+  "pair": -5850.0,
+  "group_combined": -5850.0
+ },
+ "full_fits": {
+  "pair": {
+   "83,338": {
+    "index": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "columns": [
+     "Fit parameter",
+     "Peak at -5843 ps"
+    ],
+    "data": [
+     [
+      "center (ps)",
+      -5843.086434027098
+     ],
+     [
+      "center_error (ps)",
+      2.1055210729375067
+     ],
+     [
+      "sigma (ps)",
+      114.4562739770358
+     ],
+     [
+      "sigma_error (ps)",
+      2.1309278795997537
+     ],
+     [
+      "contrast (%)",
+      24971.297646291172
+     ],
+     [
+      "contrast_error (%)",
+      12645.044239201607
+     ]
+    ]
+   }
+  },
+  "group_combined": {
+   "82-84,337-339": {
+    "index": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "columns": [
+     "Fit parameter",
+     "Peak at -5843 ps"
+    ],
+    "data": [
+     [
+      "center (ps)",
+      -5843.123556082978
+     ],
+     [
+      "center_error (ps)",
+      8.198211271493872
+     ],
+     [
+      "sigma (ps)",
+      105.64753809090405
+     ],
+     [
+      "sigma_error (ps)",
+      8.28037599530795
+     ],
+     [
+      "contrast (%)",
+      1255.3980499613915
+     ],
+     [
+      "contrast_error (%)",
+      149.10072573597665
+     ]
+    ]
+   }
+  }
+ },
+ "full_senpop_metadata": {
+  "files": [
+   "0000000000.dat",
+   "0000000001.dat",
+   "0000000002.dat",
+   "0000000003.dat",
+   "0000000004.dat",
+   "0000000005.dat",
+   "0000000006.dat",
+   "0000000007.dat",
+   "0000000008.dat",
+   "0000000009.dat",
+   "0000000010.dat",
+   "0000000011.dat",
+   "0000000012.dat",
+   "0000000013.dat",
+   "0000000014.dat",
+   "0000000015.dat",
+   "0000000016.dat",
+   "0000000017.dat",
+   "0000000018.dat",
+   "0000000019.dat",
+   "0000000020.dat",
+   "0000000021.dat",
+   "0000000022.dat",
+   "0000000023.dat",
+   "0000000024.dat",
+   "0000000025.dat",
+   "0000000026.dat",
+   "0000000027.dat",
+   "0000000028.dat",
+   "0000000029.dat",
+   "0000000030.dat",
+   "0000000031.dat",
+   "0000000032.dat",
+   "0000000033.dat",
+   "0000000034.dat",
+   "0000000035.dat",
+   "0000000036.dat",
+   "0000000037.dat",
+   "0000000038.dat",
+   "0000000039.dat",
+   "0000000040.dat",
+   "0000000041.dat",
+   "0000000042.dat",
+   "0000000043.dat",
+   "0000000044.dat",
+   "0000000045.dat",
+   "0000000046.dat",
+   "0000000047.dat",
+   "0000000048.dat",
+   "0000000049.dat",
+   "0000000050.dat",
+   "0000000051.dat",
+   "0000000052.dat",
+   "0000000053.dat",
+   "0000000054.dat",
+   "0000000055.dat",
+   "0000000056.dat",
+   "0000000057.dat",
+   "0000000058.dat",
+   "0000000059.dat",
+   "0000000060.dat",
+   "0000000061.dat",
+   "0000000062.dat",
+   "0000000063.dat",
+   "0000000064.dat",
+   "0000000065.dat",
+   "0000000066.dat",
+   "0000000067.dat",
+   "0000000068.dat",
+   "0000000069.dat",
+   "0000000070.dat",
+   "0000000071.dat",
+   "0000000072.dat",
+   "0000000073.dat",
+   "0000000074.dat",
+   "0000000075.dat",
+   "0000000076.dat",
+   "0000000077.dat",
+   "0000000078.dat",
+   "0000000079.dat",
+   "0000000080.dat",
+   "0000000081.dat",
+   "0000000082.dat",
+   "0000000083.dat",
+   "0000000084.dat",
+   "0000000085.dat",
+   "0000000086.dat",
+   "0000000087.dat",
+   "0000000088.dat",
+   "0000000089.dat",
+   "0000000090.dat",
+   "0000000091.dat",
+   "0000000092.dat",
+   "0000000093.dat",
+   "0000000094.dat",
+   "0000000095.dat",
+   "0000000096.dat",
+   "0000000097.dat",
+   "0000000098.dat",
+   "0000000099.dat",
+   "0000000100.dat",
+   "0000000101.dat",
+   "0000000102.dat",
+   "0000000103.dat",
+   "0000000000.dat",
+   "0000000001.dat",
+   "0000000002.dat",
+   "0000000003.dat",
+   "0000000004.dat",
+   "0000000005.dat",
+   "0000000006.dat",
+   "0000000007.dat",
+   "0000000008.dat",
+   "0000000009.dat",
+   "0000000010.dat",
+   "0000000011.dat",
+   "0000000012.dat",
+   "0000000013.dat",
+   "0000000014.dat",
+   "0000000015.dat",
+   "0000000016.dat",
+   "0000000017.dat",
+   "0000000018.dat",
+   "0000000019.dat",
+   "0000000020.dat",
+   "0000000021.dat",
+   "0000000022.dat",
+   "0000000023.dat",
+   "0000000024.dat",
+   "0000000025.dat",
+   "0000000026.dat",
+   "0000000027.dat",
+   "0000000028.dat",
+   "0000000029.dat",
+   "0000000030.dat",
+   "0000000031.dat",
+   "0000000032.dat",
+   "0000000033.dat",
+   "0000000034.dat",
+   "0000000035.dat",
+   "0000000036.dat",
+   "0000000037.dat",
+   "0000000038.dat",
+   "0000000039.dat",
+   "0000000040.dat",
+   "0000000041.dat",
+   "0000000042.dat",
+   "0000000043.dat",
+   "0000000044.dat",
+   "0000000045.dat",
+   "0000000046.dat",
+   "0000000047.dat",
+   "0000000048.dat",
+   "0000000049.dat",
+   "0000000050.dat",
+   "0000000051.dat",
+   "0000000052.dat",
+   "0000000053.dat",
+   "0000000054.dat",
+   "0000000055.dat",
+   "0000000056.dat",
+   "0000000057.dat",
+   "0000000058.dat",
+   "0000000059.dat",
+   "0000000060.dat",
+   "0000000061.dat",
+   "0000000062.dat",
+   "0000000063.dat",
+   "0000000064.dat",
+   "0000000065.dat",
+   "0000000066.dat",
+   "0000000067.dat",
+   "0000000068.dat",
+   "0000000069.dat",
+   "0000000070.dat",
+   "0000000071.dat",
+   "0000000072.dat",
+   "0000000073.dat",
+   "0000000074.dat",
+   "0000000075.dat",
+   "0000000076.dat",
+   "0000000077.dat",
+   "0000000078.dat",
+   "0000000079.dat",
+   "0000000080.dat",
+   "0000000081.dat",
+   "0000000082.dat",
+   "0000000083.dat",
+   "0000000084.dat",
+   "0000000085.dat",
+   "0000000086.dat",
+   "0000000087.dat",
+   "0000000088.dat",
+   "0000000089.dat",
+   "0000000090.dat",
+   "0000000091.dat",
+   "0000000092.dat",
+   "0000000093.dat",
+   "0000000094.dat",
+   "0000000095.dat",
+   "0000000096.dat",
+   "0000000097.dat",
+   "0000000098.dat",
+   "0000000099.dat",
+   "0000000100.dat",
+   "0000000101.dat",
+   "0000000102.dat",
+   "0000000103.dat",
+   "0000000104.dat",
+   "0000000105.dat",
+   "0000000106.dat"
+  ],
+  "number_of_files": 211,
+  "collected": "2026-12-10T22:18:32",
+  "daplis_version": "1.4.5",
+  "path": "C:\\Users\\bruce\\AppData\\Local\\Temp\\claude\\s\\180431250561\\scratchpad\\real\\full",
+  "daughterboard_number": "NL11",
+  "motherboard_number": "#33+#21",
+  "motherboard_number1": "#33",
+  "motherboard_number2": "#21",
+  "firmware_version": "2212b",
+  "timestamps": 300,
+  "apply_hot_pixel_mask": true,
+  "correct_pix_address": true,
+  "absolute_timestamps": true,
+  "max_files": null,
+  "full_sensor": true
+ }
+}
