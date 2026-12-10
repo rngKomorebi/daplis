@@ -18,14 +18,11 @@ functions:
     'senpop_data' as an '.npy' and replotted from there on every later
     call.
 
-    * plot_sensor_population_rates - Plot photon rate in each pixel
-    for all data files.
-
-    * plot_sensor_population_spdc - Plot sensor population for SPDC data.
-
     * plot_sensor_population_full_sensor - Plot the number of timestamps
     in each pixel for all data files from two different FPGAs/sensor
     halves.
+
+    * unpickle_plot - unpickle a saved sensor population figure.
 """
 
 from __future__ import annotations
@@ -33,7 +30,6 @@ from __future__ import annotations
 import glob
 import os
 import pickle
-import sys
 from datetime import datetime
 
 import numpy as np
@@ -112,11 +108,14 @@ def collect_data_and_apply_mask(
     elif firmware_version == "2212b":
         pixel_coordinates = np.arange(256).reshape(64, 4)
     else:
-        print("\nFirmware version is not recognized.")
-        sys.exit()
+        raise ValueError(
+            f"Firmware version {firmware_version!r} is not recognized; "
+            "use '2212s' or '2212b'."
+        )
 
     timestamps_per_pixel = np.zeros(256)
     max_timestamp = 0
+    cycles_in_files = 0
 
     # In the case a single file is passed, make a list out of it
     if isinstance(files, str):
@@ -141,16 +140,20 @@ def collect_data_and_apply_mask(
                     timestamps,
                 )
             )
-        max_timestamp = max(max_timestamp, np.max(data_timestamps))
-        for i in range(256):
-            # tdc, pix = np.argwhere(pix_coor == i)[0]
-            # ind = np.where(data[tdc].T[0] == pix)[0]
-            # ind1 = np.where(data[tdc].T[1][ind] > 0)[0]
-            # timestamps_per_pixel[i] += len(data[tdc].T[1][ind[ind1]])
-            tdc, pix = np.argwhere(pixel_coordinates == i)[0]
-            mask = (data_pixels[tdc] == pix) & (data_timestamps[tdc] >= 0)
-            ind = np.nonzero(mask)[0]
-            timestamps_per_pixel[i] += len(data_timestamps[tdc][ind])
+        if data_timestamps.size:
+            max_timestamp = max(max_timestamp, np.max(data_timestamps))
+        cycles_in_files += data_timestamps.size / 64 / timestamps
+        # Valid timestamps counted per pixel in one pass: the pixel of
+        # each one is looked up from its TDC and its pixel code
+        valid = data_timestamps >= 0
+        tdc_of = np.broadcast_to(
+            np.arange(data_timestamps.shape[0])[:, None],
+            data_timestamps.shape,
+        )
+        timestamps_per_pixel += np.bincount(
+            pixel_coordinates[tdc_of[valid], data_pixels[valid]],
+            minlength=256,
+        )
 
     if correct_pix_address:
         fix = np.zeros(len(timestamps_per_pixel))
@@ -159,7 +162,11 @@ def collect_data_and_apply_mask(
         timestamps_per_pixel = fix
         del fix
 
-    # Apply mask if requested
+    # The mask is applied after the address correction: the mask file of
+    # a board on side '23' is in the corrected numbering. On the NL11 #21
+    # data of 2026-08-28 its hot pixels (4-12 million counts against a
+    # few hundred thousand) sit exactly at the mask's numbers once the
+    # addresses are corrected.
     if apply_hot_pixel_mask:
         mask = utils.apply_mask(daughterboard_number, motherboard_number)
         timestamps_per_pixel[mask] = 0
@@ -172,15 +179,15 @@ def collect_data_and_apply_mask(
     if calculate_rates:
         if acq_window_length is None:
             acq_window_length = int(max_timestamp * 2500 / 140) * 1e-12
-        if number_of_cycles is None:
-            number_of_cycles = len(data_timestamps.flatten()) / 64 / timestamps
-
-        rates = (
-            timestamps_per_pixel
-            / acq_window_length
-            / number_of_cycles
-            / len(files)
+        # Cycles of every file, rather than the last file's times the
+        # number of files
+        total_cycles = (
+            cycles_in_files
+            if number_of_cycles is None
+            else number_of_cycles * len(files)
         )
+
+        rates = timestamps_per_pixel / acq_window_length / total_cycles
 
     if save_to_file:
         files.sort(key=os.path.getmtime)
@@ -296,8 +303,10 @@ def plot_single_pix_hist(
             elif firmware_version == "2212b":
                 pix_coor = np.arange(256).reshape(64, 4)
             else:
-                print("\nFirmware version is not recognized.")
-                sys.exit()
+                raise ValueError(
+                    f"Firmware version {firmware_version!r} is not recognized; "
+                    "use '2212s' or '2212b'."
+                )
             tdc, pix = np.argwhere(pix_coor == pixels[i])[0]
             mask = (data_pixels[tdc] == pix) & (data_timestamps[tdc] >= 0)
             ind = np.nonzero(mask)[0]
@@ -352,6 +361,7 @@ _SENPOP_KEY_PARAMS = (
     "correct_pix_address",
     "absolute_timestamps",
     "number_of_files",
+    "files",
 )
 
 
@@ -489,13 +499,13 @@ def _load_senpop_data(npy_path: str) -> dict | None:
     return saved
 
 
-def _report_senpop_mismatch(saved_metadata: dict, metadata: dict) -> None:
-    """Print a warning when saved data was taken with other parameters.
+def _report_senpop_mismatch(saved_metadata: dict, metadata: dict) -> bool:
+    """Say whether saved data was taken with other parameters.
 
-    The saved population is replotted either way - the numbers on disk
-    are what they are - but a call asking for a different firmware,
-    board or masking than the one that produced them is a mistake worth
-    seeing rather than a silent replot of the wrong measurement.
+    A call asking for a different firmware, board, masking or number of
+    timestamps than the one that produced the saved numbers is not
+    answered by them, so the data are then collected anew rather than
+    the wrong measurement replotted.
 
     Parameters
     ----------
@@ -503,6 +513,11 @@ def _report_senpop_mismatch(saved_metadata: dict, metadata: dict) -> None:
         Metadata read back from the '.npy'.
     metadata : dict
         Metadata the current call would have saved.
+
+    Returns
+    -------
+    bool
+        True when the saved data cannot be reused.
     """
     differences = [
         (key, saved_metadata.get(key), metadata.get(key))
@@ -511,17 +526,15 @@ def _report_senpop_mismatch(saved_metadata: dict, metadata: dict) -> None:
         and saved_metadata.get(key) != metadata.get(key)
     ]
     if not differences:
-        return
+        return False
     print(
         "\n> > > The saved data was collected with parameters other than "
         "the requested ones: < < <"
     )
     for key, was, now in differences:
         print(f"      {key}: saved '{was}', requested '{now}'")
-    print(
-        "> > > Replotting the saved data as it is; pass 'rewrite=True' to "
-        "collect it anew < < <\n"
-    )
+    print("> > > Collecting the data anew < < <\n")
+    return True
 
 
 def _rate_scale(rates: np.ndarray) -> tuple[float, str]:
@@ -858,6 +871,10 @@ def plot_sensor_population(
     )
 
     saved = None if rewrite else _load_senpop_data(npy_path)
+    if saved is not None and _report_senpop_mismatch(
+        saved["metadata"], metadata
+    ):
+        saved = None
 
     if saved is not None:
         # Replotting: the numbers come off the disk, the data files are
@@ -866,7 +883,6 @@ def plot_sensor_population(
             "\n> > > Replotting the sensor population saved in "
             f"'{npy_path}' < < <\n"
         )
-        _report_senpop_mismatch(saved["metadata"], metadata)
         timestamps_per_pixel = saved["timestamps_per_pixel"]
         rates = saved["rates"]
     else:
@@ -1326,6 +1342,10 @@ def plot_sensor_population_full_sensor(
     )
 
     saved = None if rewrite else _load_senpop_data(npy_path)
+    if saved is not None and _report_senpop_mismatch(
+        saved["metadata"], metadata
+    ):
+        saved = None
 
     if saved is not None:
         # Replotting: the numbers come off the disk, neither half's data
@@ -1334,7 +1354,6 @@ def plot_sensor_population_full_sensor(
             "\n> > > Replotting the sensor population saved in "
             f"'{npy_path}' < < <\n"
         )
-        _report_senpop_mismatch(saved["metadata"], metadata)
         valid_per_pixel = saved["timestamps_per_pixel"]
         rates = saved["rates"]
     else:
@@ -1464,6 +1483,11 @@ def unpickle_plot(plot_pickle_file: str) -> dict:
 
     Load a pickled figure with the sensor population plot, extract and
     return the plot data.
+
+    .. warning::
+        Loading a pickle runs whatever code it holds. Open only the
+        '.pkl' files this package wrote for you, never one received
+        from someone else.
 
     Parameters
     ----------

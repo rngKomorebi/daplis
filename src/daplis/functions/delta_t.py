@@ -58,7 +58,7 @@ from __future__ import annotations
 import glob
 import os
 import pickle
-import sys
+import re
 from math import ceil, erfc
 
 import numpy as np
@@ -140,6 +140,62 @@ def _wide_feather_table(columns: dict) -> pa.Table:
     return pa.table(padded, names=list(columns))
 
 
+def _numbered_feather_files(folder: str, name: str) -> list[str]:
+    """Return the numbered intermediate '.feather' files of one run.
+
+    Only '<name>_<digits>.feather' counts: a file such as
+    '<name>_old.feather' that the user keeps next to them is never
+    touched. With an empty 'name', every '*_<digits>.feather' counts.
+
+    Parameters
+    ----------
+    folder : str
+        Folder the intermediate files are in.
+    name : str
+        Name of the combined file, without the extension.
+
+    Returns
+    -------
+    list of str
+        Paths of the numbered files, in the order of their numbers.
+    """
+    if not os.path.isdir(folder):
+        return []
+    pattern = re.compile(
+        (re.escape(name) if name else ".*") + r"_(\d+)\.feather"
+    )
+    numbered = []
+    for entry in os.listdir(folder):
+        match = pattern.fullmatch(entry)
+        if match:
+            numbered.append((int(match.group(1)), os.path.join(folder, entry)))
+    return [file for _, file in sorted(numbered)]
+
+
+def _remove_numbered_feather_files(folder: str, name: str) -> None:
+    """Remove the intermediate files an aborted run of 'name' left.
+
+    A finished run combines its numbered '.feather' files and removes
+    them, so any still there belong to an aborted run of the same data.
+    Combining them again with a new run would count that data twice.
+
+    Parameters
+    ----------
+    folder : str
+        Folder the intermediate files are in.
+    name : str
+        Name of the combined file, without the extension.
+    """
+    leftovers = _numbered_feather_files(folder, name)
+    if leftovers:
+        print(
+            f"\nRemoving {len(leftovers)} unfinished intermediate "
+            "'.feather' file(s) from an earlier, aborted run."
+        )
+        for leftover in leftovers:
+            os.remove(leftover)
+
+
 def _combine_intermediate_feather_files(
     path: str, skip_data: bool = False, out_file_name: str = None
 ):
@@ -196,16 +252,10 @@ def _combine_intermediate_feather_files(
             "Folder with saved timestamp differences was not found"
         ) from exc
 
-    file_pattern = f"{feather_file_name}*_*.feather"
-
-    def file_number(ft_file):
-        """Trailing number of an intermediate '.feather' file."""
-        try:
-            return int(ft_file[:-8].rsplit("_", 1)[1])
-        except (IndexError, ValueError):
-            return -1
-
-    feather_files = sorted(glob.glob(file_pattern), key=file_number)
+    feather_files = [
+        os.path.basename(file)
+        for file in _numbered_feather_files(os.getcwd(), feather_file_name)
+    ]
 
     if not feather_files:
         return
@@ -353,6 +403,7 @@ def calculate_and_save_timestamp_differences(
     if isinstance(daughterboard_number, str) is False:
         raise TypeError("'daughterboard_number' should be string")
 
+    path = os.path.abspath(path)
     os.chdir(path)
 
     # Handle the input list
@@ -363,18 +414,17 @@ def calculate_and_save_timestamp_differences(
 
     out_file_name = files_all[0][:-4] + "-" + files_all[-1][:-4]
 
-    # Feather file counter for saving delta ts into separate files
-    # of up to 100 MB
-    ft_file_number = 0
-
     # Check if the feather file exists and if it should be rewrited
     feather_file = os.path.join(
         path, "delta_ts_data", f"{out_file_name}.feather"
     )
 
-    # Remove the old '.feather' files with the pattern
-    # for ft_file in feather_files:
     utils.file_rewrite_handling(feather_file, rewrite)
+
+    # Numbered '.feather' files left by an aborted run of the same data
+    # would be combined with this run's and count that data twice
+    delta_ts_path = os.path.join(path, "delta_ts_data")
+    _remove_numbered_feather_files(delta_ts_path, out_file_name)
 
     # Go back to the folder with '.dat' files
     os.chdir(path)
@@ -392,8 +442,10 @@ def calculate_and_save_timestamp_differences(
     elif firmware_version == "2212b":
         pixel_coordinates = np.arange(256).reshape(64, 4)
     else:
-        print("\nFirmware version is not recognized.")
-        sys.exit()
+        raise ValueError(
+            f"Firmware version {firmware_version!r} is not recognized; "
+            "use '2212s' or '2212b'."
+        )
 
     # Correct pixel addressing for motherboard on side '23'
     if correct_pix_address:
@@ -408,8 +460,9 @@ def calculate_and_save_timestamp_differences(
             pixels[0] = [pix for pix in pixels[0] if pix not in mask]
             pixels[1] = [pix for pix in pixels[1] if pix not in mask]
 
-    for i in tqdm(range(ceil(len(files_all))), desc="Collecting data"):
-        file = files_all[i]
+    for file_index, file in enumerate(
+        tqdm(files_all, desc="Collecting data")
+    ):
 
         # Unpack data for the requested pixels into dictionary
         if not absolute_timestamps:
@@ -518,41 +571,21 @@ def calculate_and_save_timestamp_differences(
             data_selected_pixels, pixels, delta_window, cycle_length
         )
 
-        # Save data as a .feather file in a cycle so data is not lost
-        # in the case of failure close to the end
-        delta_ts = pd.DataFrame.from_dict(delta_ts, orient="index")
-        delta_ts = delta_ts.T
-
-        try:
-            os.chdir("delta_ts_data")
-        except FileNotFoundError:
-            os.mkdir("delta_ts_data")
-            os.chdir("delta_ts_data")
-
-        # Check if feather file exists
-        feather_file = f"{out_file_name}_{ft_file_number}.feather"
-        if os.path.isfile(feather_file):
-            # Check the size of the existing '.feather', if larger
-            # than 100 MB, create new one
-            if os.path.getsize(feather_file) / 1024 / 1024 < 100:
-                # Load existing feather file
-                existing_data = ft.read_feather(feather_file)
-
-                # Append new data to the existing feather file
-                combined_data = pd.concat([existing_data, delta_ts], axis=0)
-                ft.write_feather(combined_data, feather_file)
-            else:
-                ft_file_number += 1
-                feather_file = f"{out_file_name}_{ft_file_number}.feather"
-                ft.write_feather(delta_ts, feather_file)
-
-        else:
-            # Save as a new feather file
-            ft.write_feather(delta_ts, feather_file)
-        os.chdir("..")
+        # Save this data file's differences into their own numbered
+        # '.feather' file, so that data are not lost in the case of
+        # failure close to the end; they are combined at the end. Each
+        # file is written once: appending by re-reading and rewriting a
+        # growing file cost twenty times as much.
+        os.makedirs(delta_ts_path, exist_ok=True)
+        ft.write_feather(
+            _wide_feather_table(delta_ts),
+            os.path.join(
+                delta_ts_path, f"{out_file_name}_{file_index}.feather"
+            ),
+        )
 
     # Combine the numbered feather files into a single one
-    _combine_intermediate_feather_files(path)
+    _combine_intermediate_feather_files(path, out_file_name=out_file_name)
 
     # Check, if the file was created
     if (
@@ -659,6 +692,7 @@ def calculate_and_save_timestamp_differences_1v1(
     if isinstance(daughterboard_number, str) is False:
         raise TypeError("'daughterboard_number' should be string")
 
+    path = os.path.abspath(path)
     os.chdir(path)
 
     # Handle the input list
@@ -688,18 +722,17 @@ def calculate_and_save_timestamp_differences_1v1(
 
     out_file_name = files_all[0][:-4] + "-" + files_all[-1][:-4]
 
-    # Feather file counter for saving delta ts into separate files
-    # of up to 100 MB
-    ft_file_number = 0
-
     # Check if the feather file exists and if it should be rewrited
     feather_file = os.path.join(
         path, "delta_ts_data", f"{out_file_name}.feather"
     )
 
-    # Remove the old '.feather' files with the pattern
-    # for ft_file in feather_files:
     utils.file_rewrite_handling(feather_file, rewrite)
+
+    # Numbered '.feather' files left by an aborted run of the same data
+    # would be combined with this run's and count that data twice
+    delta_ts_path = os.path.join(path, "delta_ts_data")
+    _remove_numbered_feather_files(delta_ts_path, out_file_name)
 
     # Go back to the folder with '.dat' files
     os.chdir(path)
@@ -716,15 +749,40 @@ def calculate_and_save_timestamp_differences_1v1(
     elif firmware_version == "2212b":
         pixel_coordinates = np.arange(256).reshape(64, 4)
     else:
-        print("\nFirmware version is not recognized.")
-        sys.exit()
+        raise ValueError(
+            f"Firmware version {firmware_version!r} is not recognized; "
+            "use '2212s' or '2212b'."
+        )
 
     # Correct pixel addressing for motherboard on side '23'
     if correct_pix_address:
         pixels = utils.correct_pixels_address(pixels)
 
-    for i in tqdm(range(ceil(len(files_all))), desc="Collecting data"):
-        file = files_all[i]
+    # Mask the hot/warm pixels: a pair with a masked pixel is left out
+    if apply_mask is True:
+        mask = set(
+            utils.apply_mask(daughterboard_number, motherboard_number).tolist()
+        )
+        kept = [
+            (q, w)
+            for q, w in zip(pixels[0], pixels[1])
+            if q not in mask and w not in mask
+        ]
+        if len(kept) < len(pixels[0]):
+            print(
+                f"\n{len(pixels[0]) - len(kept)} pair(s) with a masked "
+                "pixel left out."
+            )
+        if not kept:
+            raise ValueError(
+                "Every requested pair holds a masked pixel; set "
+                "'apply_mask=False' to use them anyway."
+            )
+        pixels = [[q for q, _ in kept], [w for _, w in kept]]
+
+    for file_index, file in enumerate(
+        tqdm(files_all, desc="Collecting data")
+    ):
 
         # Unpack data for the requested pixels into dictionary
         if not absolute_timestamps:
@@ -838,41 +896,21 @@ def calculate_and_save_timestamp_differences_1v1(
             data_selected_pixels, pixels, delta_window, cycle_length
         )
 
-        # Save data as a .feather file in a cycle so data is not lost
-        # in the case of failure close to the end
-        delta_ts = pd.DataFrame.from_dict(delta_ts, orient="index")
-        delta_ts = delta_ts.T
-
-        try:
-            os.chdir("delta_ts_data")
-        except FileNotFoundError:
-            os.mkdir("delta_ts_data")
-            os.chdir("delta_ts_data")
-
-        # Check if feather file exists
-        feather_file = f"{out_file_name}_{ft_file_number}.feather"
-        if os.path.isfile(feather_file):
-            # Check the size of the existing '.feather', if larger
-            # than 100 MB, create new one
-            if os.path.getsize(feather_file) / 1024 / 1024 < 100:
-                # Load existing feather file
-                existing_data = ft.read_feather(feather_file)
-
-                # Append new data to the existing feather file
-                combined_data = pd.concat([existing_data, delta_ts], axis=0)
-                ft.write_feather(combined_data, feather_file)
-            else:
-                ft_file_number += 1
-                feather_file = f"{out_file_name}_{ft_file_number}.feather"
-                ft.write_feather(delta_ts, feather_file)
-
-        else:
-            # Save as a new feather file
-            ft.write_feather(delta_ts, feather_file)
-        os.chdir("..")
+        # Save this data file's differences into their own numbered
+        # '.feather' file, so that data are not lost in the case of
+        # failure close to the end; they are combined at the end. Each
+        # file is written once: appending by re-reading and rewriting a
+        # growing file cost twenty times as much.
+        os.makedirs(delta_ts_path, exist_ok=True)
+        ft.write_feather(
+            _wide_feather_table(delta_ts),
+            os.path.join(
+                delta_ts_path, f"{out_file_name}_{file_index}.feather"
+            ),
+        )
 
     # Combine the numbered feather files into a single one
-    _combine_intermediate_feather_files(path)
+    _combine_intermediate_feather_files(path, out_file_name=out_file_name)
 
     # Check, if the file was created
 
@@ -1027,8 +1065,10 @@ def calculate_and_save_timestamp_differences_full_sensor(
     elif firmware_version == "2212b":
         pixel_coordinates = np.arange(256).reshape(64, 4)
     else:
-        print("\nFirmware version is not recognized.")
-        sys.exit()
+        raise ValueError(
+            f"Firmware version {firmware_version!r} is not recognized; "
+            "use '2212s' or '2212b'."
+        )
 
     # Check if '.feather' file with timestamps differences already
     # exists
@@ -2740,16 +2780,9 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
     # Numbered '.feather' files are intermediate steps that a finished
     # run combines and removes; any left over belong to an aborted run
     # of the same data and would show up as duplicates
-    leftovers = glob.glob(
-        os.path.join(path, "delta_ts_data", f"{out_file_name}_*.feather")
+    _remove_numbered_feather_files(
+        os.path.join(path, "delta_ts_data"), out_file_name
     )
-    if leftovers:
-        print(
-            f"\nRemoving {len(leftovers)} unfinished intermediate "
-            "'.feather' file(s) from an earlier, aborted run."
-        )
-        for leftover in leftovers:
-            os.remove(leftover)
 
     # Normalize pixel input: accept [p1, p2] or [[p1a, ...], [p2a, ...]]
     if isinstance(pixels[0], list):
@@ -4025,8 +4058,8 @@ def collect_and_plot_timestamp_differences(
                         "exists and will be rewritten ! ! !\n"
                     )
                 else:
-                    sys.exit(
-                        "\nPlot already exists, 'rewrite' set to 'False', exiting."
+                    raise FileExistsError(
+                        "Plot already exists and 'rewrite' is False."
                     )
             os.chdir("../..")
         except FileNotFoundError:
@@ -4328,8 +4361,8 @@ def collect_and_plot_timestamp_differences_full_sensor(
                     "exists and will be rewritten ! ! !\n"
                 )
             else:
-                sys.exit(
-                    "\nPlot already exists, 'rewrite' set to 'False', exiting."
+                raise FileExistsError(
+                    "Plot already exists and 'rewrite' is False."
                 )
 
         elif os.path.isfile(f"{feather_file_name2}_delta_t_grid.png"):
@@ -4339,8 +4372,8 @@ def collect_and_plot_timestamp_differences_full_sensor(
                     "exists and will be rewritten ! ! !\n"
                 )
             else:
-                sys.exit(
-                    "\nPlot already exists, 'rewrite' set to 'False', exiting."
+                raise FileExistsError(
+                    "Plot already exists and 'rewrite' is False."
                 )
 
         # os.chdir("../..")
@@ -4499,6 +4532,11 @@ def unpickle_plot(delta_t_pickle_file: str) -> dict:
 
     Load a pickled figure, extract and return the data for each subplot
     found.
+
+    .. warning::
+        Loading a pickle runs whatever code it holds. Open only the
+        '.pkl' files this package wrote for you, never one received
+        from someone else.
 
     Parameters
     ----------

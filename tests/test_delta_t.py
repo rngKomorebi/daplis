@@ -435,7 +435,8 @@ class TestDeltasOneVOne(unittest.TestCase):
         self.assertTrue(os.path.isfile(feather_file))
 
     def test_b_1v1_feather_columns_match_pairs(self):
-        # Columns must be exactly the requested diagonal pairs, not a cross product
+        # Columns must be exactly the requested diagonal pairs, not a cross product.
+        # Pixel 66 is in the NL11 #33 hot-pixel mask, so the mask is off here.
         calculate_and_save_timestamp_differences_1v1(
             self._path(),
             self.pixels,
@@ -446,6 +447,7 @@ class TestDeltasOneVOne(unittest.TestCase):
             self.timestamps,
             self.delta_window,
             self.cycle_length,
+            apply_mask=False,
             include_offset=self.include_offset,
         )
         feather_file = os.path.join(

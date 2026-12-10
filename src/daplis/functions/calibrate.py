@@ -7,30 +7,18 @@ nonlinearity is introduced by nonequal bins of the 140-bin long TDC line
 while the second - from the different-length electrical path in the PCB.
 
 The calibration matrices (for TDC calibration) and arrays (for offset
-calibration) should be put into ~/LinoSPAD2/src/LinoSPAD2/params
-/calibration_data folder, where it will be pulled from by other
+calibration) should be put into the src/daplis/params/calibration_data
+folder, where it will be pulled from by other
 functions during analysis.
 
 This file can also be imported as a module and contains the following
 functions:
 
-    * calibrate_and_save_TDC_calibration - calculate a calibration
-    matrix of the TDC calibrations and save it as a '.csv' table.
-
-    * unpack_data_for_offset_calibration - unpack binary data applying
-    TDC calibration in the process. Used for calculations of the offset
-    calibration.
-
-    * save_offset_timestamp_differences - calculate and save timestamps
-    differences for pairs of pixels 0, 4 to 255, and 1 to 3 for finding
-    the delta t peaks for calculating the offset calibration.
-
-    * calculate_and_save_offset_calibration - calculate and save the 256
-    offset compensations for all pixels of the given LinoSPAD2 sensor
-    half. The output is saved as a .npy file for later use.
+    * calibrate_and_save_TDC_data - calculate a calibration matrix of
+    the TDC calibrations and save it as a '.csv' table.
 
     * load_calibration_data - load the calibration matrix from a '.csv'
-    table.
+    table and, optionally, the offset calibration from a '.npy' array.
 
 """
 
@@ -889,32 +877,32 @@ def load_calibration_data(
         Array of 256 offset values, one for each pixel. Returned only if
         include_offset is True.
     """
-    path_to_backup = os.getcwd()
-    os.chdir(calibration_path)
-
-    # Compensating for TDC nonlinearities
-    try:
-        file_TDC = glob.glob(
-            f"*TDC_{daughterboard_number}_{motherboard_number}"
-            f"_{firmware_version}*"
-        )[0]
-    except IndexError as exc:
+    # Exact names: a glob also matched the numbered '..._0.csv' files a
+    # calibration run leaves behind, and '#2' matched '#28' and '#29'
+    file_TDC = os.path.join(
+        calibration_path,
+        f"TDC_{daughterboard_number}_{motherboard_number}"
+        f"_{firmware_version}.csv",
+    )
+    if not os.path.isfile(file_TDC):
         raise FileNotFoundError(
             f"TDC calibration for {daughterboard_number}, "
-            f"{motherboard_number}, and {firmware_version} is not found"
-        ) from exc
+            f"{motherboard_number}, and {firmware_version} is not found: "
+            f"no {file_TDC}"
+        )
 
     # Compensating for offset
     if include_offset:
-        try:
-            file_offset = glob.glob(
-                f"*Offset_{daughterboard_number}_{motherboard_number}"
-                f"_{firmware_version}*"
-            )[0]
-        except IndexError as exc:
+        file_offset = os.path.join(
+            calibration_path,
+            f"Offset_{daughterboard_number}_{motherboard_number}"
+            f"_{firmware_version}.npy",
+        )
+        if not os.path.isfile(file_offset):
             raise FileNotFoundError(
-                "No .npy file with offset calibration data was found"
-            ) from exc
+                "No .npy file with offset calibration data was found: "
+                f"no {file_offset}"
+            )
         offset_arr = np.load(file_offset)
 
     # Skipping the first row of TDC bins' numbers
@@ -922,7 +910,5 @@ def load_calibration_data(
 
     # Cut the first column which is pixel numbers
     data_matrix_TDC = np.delete(data_matrix_TDC, 0, axis=1)
-
-    os.chdir(path_to_backup)
 
     return (data_matrix_TDC, offset_arr) if include_offset else data_matrix_TDC

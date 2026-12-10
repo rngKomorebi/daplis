@@ -22,7 +22,7 @@ functions:
     * pixel_list_transform - Transform a list of pixels into two separate
     lists based on input type.
 
-    * _correct_pix_address - pixel address correction, used internally
+    * __correct_pix_address - pixel address correction, used internally
     in the 'correct_pixels_address' function.
 
     * correct_pixels_address - correct the pixel addressing, the output
@@ -47,7 +47,6 @@ from __future__ import annotations
 
 import os
 import pickle
-import sys
 import time
 from glob import glob
 
@@ -75,17 +74,21 @@ def apply_mask(
     mask : np.ndarray
         The mask array generated from the given daughterboard and motherboard numbers.
     """
-    path_to_back = os.getcwd()
-    path_to_mask = os.path.join(
+    # Exact name, and no change of directory: a glob for
+    # '*{db}_{mb}*' matched both '#28' and '#29' for '#2'
+    file_mask = os.path.join(
         os.path.dirname(os.path.realpath(__file__)),
         "..",
         "params",
         "masks",
+        f"mask_{daughterboard_number}_{motherboard_number}.txt",
     )
-    os.chdir(path_to_mask)
-    file_mask = glob(f"*{daughterboard_number}_{motherboard_number}*")[0]
+    if not os.path.isfile(file_mask):
+        raise FileNotFoundError(
+            f"No hot-pixel mask for {daughterboard_number} "
+            f"{motherboard_number}: no {file_mask}"
+        )
     mask = np.genfromtxt(file_mask).astype(int)
-    os.chdir(path_to_back)
 
     return mask
 
@@ -96,6 +99,11 @@ def unpickle_plot(path: str, plot_type: str, interactive: bool = True) -> None:
     This function loads a previously pickled matplotlib figure from the
     specified path and displays it. Optionally, it can switch to an
     interactive backend.
+
+    .. warning::
+        Loading a pickle runs whatever code it holds. Open only the
+        '.pkl' files this package wrote for you, never one received
+        from someone else.
 
     Parameters
     ----------
@@ -340,8 +348,8 @@ def file_rewrite_handling(file: str, rewrite: bool):
     'delta_ts_data' directory.
     If it exists and 'rewrite' is True, the file is deleted after a
     countdown (5 sec), this is a good time to stop execution if needed.
-    If 'rewrite' is False and the file exists, the function exits with a
-    system exit error message.
+    If 'rewrite' is False and the file exists, FileExistsError is
+    raised.
 
     Parameters
     ----------
@@ -351,8 +359,8 @@ def file_rewrite_handling(file: str, rewrite: bool):
     rewrite : bool
         If True, the function attempts to rewrite the file after
         deleting it.
-        If False and the file already exists, the function exits with an
-        error message.
+        If False and the file already exists, FileExistsError is
+        raised.
 
     Returns
     -------
@@ -360,9 +368,8 @@ def file_rewrite_handling(file: str, rewrite: bool):
 
     Raises
     ------
-    SystemExit
-        If 'rewrite' is False and the file already exists, the function
-        exits with an error message.
+    FileExistsError
+        If 'rewrite' is False and the file already exists.
 
     """
     try:
@@ -378,9 +385,8 @@ def file_rewrite_handling(file: str, rewrite: bool):
                     time.sleep(1)
                 os.remove(file)
             else:
-                sys.exit(
-                    "\n Feather file already exists, 'rewrite' set to"
-                    "'False', exiting."
+                raise FileExistsError(
+                    f"{file} already exists and 'rewrite' is False."
                 )
         # os.chdir("..")
     except FileNotFoundError:
