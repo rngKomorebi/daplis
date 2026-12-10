@@ -11,9 +11,18 @@ functions:
     unpacking data from LinoSPAD2, including the absolute timestamps,
     works with firmware version 2212.
 
+    * has_absolute_timestamps - check, from the file size alone,
+    whether a data file carries the absolute timestamps.
+
+    * warn_if_no_absolute_timestamps - warn about data files acquired
+    without the absolute timestamps the sensor halves are synchronized
+    through.
+
 """
 
 from __future__ import annotations
+
+import os
 
 import numpy as np
 
@@ -200,3 +209,116 @@ def unpack_binary_data_with_absolute_timestamps(
     data_timestamps = data_timestamps[:-1]
 
     return data_pixels, data_timestamps, absolute_timestamps
+
+
+#: Words written per acquisition cycle before the TDC data: the low and
+#: the high half of the 64-bit absolute-timestamp counter.
+_ABS_HEADER_WORDS = 2
+
+#: TDC rows written per acquisition cycle - 64 in use plus one that holds
+#: no pixel data.
+_TDC_ROWS = 65
+
+#: What to say about a file acquired without the absolute timestamps.
+#: Shared by everything that needs them, so the way out is worded once.
+ABSOLUTE_TIMESTAMPS_MISSING = (
+    "does not contain absolute timestamps (expected 65 data rows + a "
+    "2-word header per cycle). Enable 'acqTimestamps' in the LinoSPAD2 "
+    "GUI before acquiring."
+)
+
+
+def has_absolute_timestamps(file: str, timestamps: int = 512) -> bool:
+    """Check whether a data file carries the absolute timestamps.
+
+    Told from the file size alone - nothing is read. With
+    'acqTimestamps' enabled every acquisition cycle is written as a
+    two-word absolute-timestamp header followed by 65 TDC rows, so a
+    file that holds whole such cycles has them and one that does not,
+    does not. A truncated file matches neither layout and is reported
+    as not having them, which is the safe direction: it is the case
+    worth looking at either way.
+
+    Parameters
+    ----------
+    file : str
+        Path to the binary data file.
+    timestamps : int, optional
+        Number of timestamps per acquisition cycle per pixel, as the
+        acquisition was set. The default is 512.
+
+    Returns
+    -------
+    bool
+        True if the file holds whole acquisition cycles including the
+        absolute-timestamp header.
+    """
+    cycle_words = timestamps * _TDC_ROWS + _ABS_HEADER_WORDS
+    return (os.path.getsize(file) // 4) % cycle_words == 0
+
+
+def warn_if_no_absolute_timestamps(
+    files: list[str] | str,
+    timestamps: int = 512,
+    listed: int = 5,
+) -> list[str]:
+    """Warn about data files acquired without the absolute timestamps.
+
+    Each half of the full sensor is read out by its own FPGA, and the
+    two are tied together only through the free-running
+    absolute-timestamp counter of each board - which is why full-sensor
+    functions always unpack the absolute timestamps instead of offering
+    it as a switch. A file without them still holds its photons, and
+    counting them per pixel does not need the counter, but nothing can
+    synchronize the two halves from it. That is said here, when the
+    files are first looked at, rather than left to be discovered
+    several steps later.
+
+    Parameters
+    ----------
+    files : list[str] | str
+        Data file(s) to check.
+    timestamps : int, optional
+        Number of timestamps per acquisition cycle per pixel, as the
+        acquisition was set. The default is 512.
+    listed : int, optional
+        How many offending file names to print before summarizing the
+        rest as a count. The default is 5.
+
+    Returns
+    -------
+    list[str]
+        The files without absolute timestamps, in the order given.
+        Empty when every file has them.
+    """
+    if isinstance(files, str):
+        files = [files]
+
+    without = [
+        file
+        for file in files
+        if not has_absolute_timestamps(file, timestamps)
+    ]
+    if not without:
+        return []
+
+    print("\n" + "!" * 72)
+    print(
+        f"!!  {len(without)} of {len(files)} data file(s) were acquired "
+        "without absolute timestamps:"
+    )
+    for file in without[:listed]:
+        print(f"!!    {os.path.basename(file)}")
+    if len(without) > listed:
+        print(f"!!    ... and {len(without) - listed} more")
+    print(
+        "!!  The two sensor halves cannot be synchronized from these "
+        "files."
+    )
+    print(
+        "!!  Enable 'acqTimestamps' in the LinoSPAD2 GUI before "
+        "acquiring."
+    )
+    print("!" * 72 + "\n")
+
+    return without

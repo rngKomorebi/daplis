@@ -1,12 +1,16 @@
+import io
 import os
 import shutil
+import tempfile
 import unittest
+from contextlib import redirect_stdout
 
 import numpy as np
 
 from daplis.functions.sensor_plot import (
     collect_data_and_apply_mask,
     plot_sensor_population,
+    plot_sensor_population_full_sensor,
     plot_single_pix_hist,
     unpickle_plot,
 )
@@ -99,6 +103,16 @@ class TestPlotScripts(unittest.TestCase):
                 firmware_version=self.firmware_version,
             )
 
+    def test_b_neg_max_files_raises(self):
+        work_dir = os.path.dirname(os.path.realpath(__file__)) + "/.."
+        path = os.path.join(work_dir, self.path)
+        with self.assertRaises(ValueError):
+            plot_sensor_population(
+                path, self.daughterboard_number,
+                self.motherboard_number, self.firmware_version,
+                max_files=0,
+            )
+
     def test_b_plot_sen_pop(self):
         # Positive test case
         os.chdir(
@@ -147,10 +161,219 @@ class TestPlotScripts(unittest.TestCase):
         result = unpickle_plot(pkl_file)
         self.assertIsNotNone(result)
 
+    def test_e_senpop_data_saved(self):
+        # The collected numbers are saved to 'senpop_data' together with
+        # the metadata describing the acquisition; written by the
+        # earlier plot_sensor_population calls
+        os.chdir(
+            r"{}".format(os.path.dirname(os.path.realpath(__file__)) + "/..")
+        )
+        npy_file = os.path.join(
+            self.path,
+            "senpop_data",
+            "test_data_2212b-test_data_2212b_senpop.npy",
+        )
+        self.assertTrue(os.path.isfile(npy_file))
+
+        saved = np.load(npy_file, allow_pickle=True).item()
+        self.assertEqual(saved["timestamps_per_pixel"].shape, (256,))
+        self.assertEqual(saved["rates"].shape, (256,))
+
+        metadata = saved["metadata"]
+        self.assertEqual(metadata["number_of_files"], 1)
+        self.assertEqual(metadata["files"], ["test_data_2212b.dat"])
+        self.assertEqual(metadata["firmware_version"], self.firmware_version)
+        self.assertEqual(metadata["timestamps"], self.timestamps)
+        self.assertIsNone(metadata["max_files"])
+
+    def test_f_replot_uses_saved_data(self):
+        # Without 'rewrite', the plot comes from the saved '.npy' and the
+        # data files are not unpacked again: marked numbers on disk are
+        # the numbers that get plotted
+        os.chdir(
+            r"{}".format(os.path.dirname(os.path.realpath(__file__)) + "/..")
+        )
+        npy_file = os.path.join(
+            self.path,
+            "senpop_data",
+            "test_data_2212b-test_data_2212b_senpop.npy",
+        )
+        marked = np.arange(256, dtype=float)
+        saved = np.load(npy_file, allow_pickle=True).item()
+        saved["timestamps_per_pixel"] = marked
+        np.save(npy_file, saved, allow_pickle=True)
+
+        _, fig_photons = plot_sensor_population(
+            self.path,
+            self.daughterboard_number,
+            self.motherboard_number,
+            self.firmware_version,
+            self.timestamps,
+            look_for_peaks=False,
+        )
+        _, plotted = fig_photons.axes[0].lines[0].get_data()
+        np.testing.assert_array_equal(plotted, marked)
+
+    def test_g_rewrite_collects_data_anew(self):
+        # 'rewrite' unpacks the data files again and overwrites the
+        # marked numbers test_f left on disk
+        os.chdir(
+            r"{}".format(os.path.dirname(os.path.realpath(__file__)) + "/..")
+        )
+        npy_file = os.path.join(
+            self.path,
+            "senpop_data",
+            "test_data_2212b-test_data_2212b_senpop.npy",
+        )
+        marked = np.arange(256, dtype=float)
+
+        plot_sensor_population(
+            self.path,
+            self.daughterboard_number,
+            self.motherboard_number,
+            self.firmware_version,
+            self.timestamps,
+            rewrite=True,
+        )
+        os.chdir(
+            r"{}".format(os.path.dirname(os.path.realpath(__file__)) + "/..")
+        )
+        saved = np.load(npy_file, allow_pickle=True).item()
+        self.assertFalse(
+            np.array_equal(saved["timestamps_per_pixel"], marked)
+        )
+
+    def test_h_max_files_single_file(self):
+        # 'max_files=1' analyzes the first file only and names both the
+        # figures and the '.npy' after that file alone
+        os.chdir(
+            r"{}".format(os.path.dirname(os.path.realpath(__file__)) + "/..")
+        )
+        plot_sensor_population(
+            self.path,
+            self.daughterboard_number,
+            self.motherboard_number,
+            self.firmware_version,
+            self.timestamps,
+            max_files=1,
+        )
+        self.assertTrue(
+            os.path.isfile(
+                "results/sensor_population/"
+                "test_data_2212b_rates_single_file.png"
+            )
+        )
+        self.assertTrue(
+            os.path.isfile("senpop_data/test_data_2212b_senpop.npy")
+        )
+
+        saved = np.load(
+            "senpop_data/test_data_2212b_senpop.npy", allow_pickle=True
+        ).item()
+        self.assertEqual(saved["metadata"]["max_files"], 1)
+        self.assertEqual(saved["metadata"]["number_of_files"], 1)
+
     def tearDownClass():
         # Clean up after tests
         os.chdir(rf"{os.path.dirname(os.path.realpath(__file__))}")
         shutil.rmtree("test_data/results")
+        shutil.rmtree("test_data/senpop_data")
+
+
+class TestPlotSenPopFullSensor(unittest.TestCase):
+    """The two-halves plot and the '.npy' it replots from."""
+
+    def setUp(self):
+        # A full-sensor folder is two board folders side by side; the
+        # bundled fixture stands in for both halves
+        work_dir = os.path.dirname(os.path.realpath(__file__)) + "/.."
+        os.chdir(r"{}".format(work_dir))
+        fixture = os.path.join("tests", "test_data", "test_data_2212b.dat")
+
+        self.root = tempfile.mkdtemp()
+        for board in ("#28", "#29"):
+            os.makedirs(os.path.join(self.root, board))
+            shutil.copy(
+                fixture, os.path.join(self.root, board, "0000000001.dat")
+            )
+
+        self.npy_file = os.path.join(
+            self.root, "senpop_data", "0000000001-0000000001_senpop.npy"
+        )
+        self.kwargs = dict(
+            daughterboard_number="B7d",
+            motherboard_number1="#28",
+            motherboard_number2="#29",
+            firmware_version="2212b",
+            timestamps=300,
+            apply_hot_pixel_mask=False,
+        )
+        self.work_dir = work_dir
+
+    def tearDown(self):
+        os.chdir(r"{}".format(self.work_dir))
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def test_a_saves_both_halves(self):
+        plot_sensor_population_full_sensor(self.root, **self.kwargs)
+        self.assertTrue(os.path.isfile(self.npy_file))
+
+        saved = np.load(self.npy_file, allow_pickle=True).item()
+        # Both halves, concatenated
+        self.assertEqual(saved["timestamps_per_pixel"].shape, (512,))
+        self.assertEqual(saved["rates"].shape, (512,))
+
+        metadata = saved["metadata"]
+        self.assertTrue(metadata["full_sensor"])
+        self.assertEqual(metadata["motherboard_number1"], "#28")
+        self.assertEqual(metadata["motherboard_number2"], "#29")
+        self.assertEqual(metadata["number_of_files"], 2)
+        # The fixture was acquired without 'acqTimestamps'
+        self.assertFalse(metadata["absolute_timestamps"])
+
+    def test_b_replots_the_saved_data(self):
+        plot_sensor_population_full_sensor(self.root, **self.kwargs)
+
+        # Mark the numbers on disk: a replot has to plot these
+        marked = np.arange(512, dtype=float)
+        saved = np.load(self.npy_file, allow_pickle=True).item()
+        saved["timestamps_per_pixel"] = marked
+        np.save(self.npy_file, saved, allow_pickle=True)
+
+        _, fig_photons = plot_sensor_population_full_sensor(
+            self.root, look_for_peaks=False, **self.kwargs
+        )
+        _, plotted = fig_photons.axes[0].lines[0].get_data()
+        np.testing.assert_array_equal(plotted, marked)
+
+    def test_c_replot_reports_no_false_mismatch(self):
+        buffer = io.StringIO()
+        plot_sensor_population_full_sensor(self.root, **self.kwargs)
+        with redirect_stdout(buffer):
+            plot_sensor_population_full_sensor(self.root, **self.kwargs)
+        self.assertNotIn("parameters other than", buffer.getvalue())
+
+    def test_d_rewrite_collects_anew(self):
+        plot_sensor_population_full_sensor(self.root, **self.kwargs)
+
+        marked = np.arange(512, dtype=float)
+        saved = np.load(self.npy_file, allow_pickle=True).item()
+        saved["timestamps_per_pixel"] = marked
+        np.save(self.npy_file, saved, allow_pickle=True)
+
+        plot_sensor_population_full_sensor(
+            self.root, rewrite=True, **self.kwargs
+        )
+        saved = np.load(self.npy_file, allow_pickle=True).item()
+        self.assertFalse(
+            np.array_equal(saved["timestamps_per_pixel"], marked)
+        )
+
+    def test_e_neg_max_files_raises(self):
+        with self.assertRaises(ValueError):
+            plot_sensor_population_full_sensor(
+                self.root, max_files=0, **self.kwargs
+            )
 
 
 class TestCollectData(unittest.TestCase):

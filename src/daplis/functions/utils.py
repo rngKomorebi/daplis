@@ -212,7 +212,7 @@ def fit_gaussian(x, y, p0=None, bounds=None):
     return popt, pcov
 
 
-def pixel_list_transform(pixels: list):
+def pixel_list_transform(pixels: list, preserve_pairs: bool = False):
     """Transform the pixel input into a left and a right list.
 
     Two input forms are accepted:
@@ -230,6 +230,18 @@ def pixel_list_transform(pixels: list):
         pixels : list
             A list of pixel numbers or a list of two lists of pixel
             numbers.
+        preserve_pairs : bool, optional
+            Keep each group exactly as given - same order, duplicates
+            included - instead of sorting it and dropping repeats. Set
+            it for the 1-to-1 functions, where the two groups are read
+            position by position, so that pair i is
+            (pixels[0][i], pixels[1][i]): there, sorting and
+            deduplicating would silently repair the pairing (pixel 255
+            listed against 236 other pixels collapses to a single
+            entry). Leave it at False where the two groups mean "every
+            combination of these against those", for which the order
+            and the repeats carry no information. The default is
+            False.
 
     Returns
     -------
@@ -247,6 +259,8 @@ def pixel_list_transform(pixels: list):
     def _to_list(group):
         if _is_int(group):
             return [int(group)]
+        if preserve_pairs:
+            return [int(pixel) for pixel in group]
         return sorted({int(pixel) for pixel in group})
 
     # A flat list of pixel numbers: every combination among them

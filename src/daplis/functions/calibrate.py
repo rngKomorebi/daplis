@@ -46,12 +46,72 @@ from tqdm import tqdm
 # TODO update the functions, similar to delta_t ones
 
 
+#: Words written per acquisition cycle before the TDC data when the
+#: absolute timestamps are enabled: the low and the high half of the
+#: 64-bit absolute-timestamp counter.
+_ABS_HEADER_WORDS = 2
+
+
+def _read_raw_data(
+    file: str,
+    rows: int,
+    timestamps: int,
+    absolute_timestamps: bool = False,
+) -> np.ndarray:
+    """Read a '.dat' file as 32-bit words, dropping absolute timestamps.
+
+    With 'acqTimestamps' enabled during the acquisition, every cycle in
+    the data file is preceded by a two-word header holding the 64-bit
+    absolute-timestamp counter (see
+    'unpack.unpack_binary_data_with_absolute_timestamps'). The TDC
+    calibration does not need that counter - it only needs the photon
+    timestamps - but the header words have to be taken out before the
+    data can be reshaped into cycles, which is what this does.
+
+    Parameters
+    ----------
+    file : str
+        Path to the binary data file.
+    rows : int
+        Data rows written per acquisition cycle: 256 pixels for
+        firmware version '2208', 65 TDCs for '2212b' and '2212s'.
+    timestamps : int
+        Number of timestamps per acquisition cycle per pixel, as the
+        acquisition was set.
+    absolute_timestamps : bool, optional
+        Indicator for data acquired with absolute timestamps. The
+        default is False.
+
+    Returns
+    -------
+    ndarray
+        The raw 32-bit words of the photon data, with the
+        absolute-timestamp headers removed. Any incomplete cycle at the
+        end of the file is cut off along with them.
+    """
+    raw_data = np.fromfile(file, dtype=np.uint32)
+
+    if not absolute_timestamps:
+        return raw_data
+
+    cycle_words = rows * timestamps + _ABS_HEADER_WORDS
+    cycles = len(raw_data) // cycle_words
+
+    # Cut the header words off the front of each cycle
+    return (
+        raw_data[: cycles * cycle_words]
+        .reshape(cycles, cycle_words)[:, _ABS_HEADER_WORDS:]
+        .reshape(-1)
+    )
+
+
 def calibrate_and_save_TDC_data(
     path: str,
     daughterboard_number: str,
     motherboard_number: str,
     firmware_version: str,
     timestamps: int = 1000,
+    absolute_timestamps: bool = False,
 ):
     """Calculate and save calibration data for TDC nonlinearities.
 
@@ -73,6 +133,12 @@ def calibrate_and_save_TDC_data(
     timestamps : int, optional
         Number of timestamps per acquisition cycle per pixel. The
         default is 1000.
+    absolute_timestamps : bool, optional
+        Indicator for data acquired with absolute timestamps
+        ('acqTimestamps' enabled in the LinoSPAD2 GUI). The absolute
+        timestamps themselves are not used for the TDC calibration;
+        the switch is here so that data files carrying them can be
+        used, too. The default is False.
 
     Returns
     -------
@@ -114,7 +180,9 @@ def calibrate_and_save_TDC_data(
     ):
         if firmware_version == "2208":
             # read data by 32 bit words
-            raw_data = np.fromfile(file, dtype=np.uint32)
+            raw_data = _read_raw_data(
+                file, 256, timestamps, absolute_timestamps
+            )
             # lowest 28 bits are the timestamp; convert to ps
             data = (raw_data & 0xFFFFFFF).astype(int) % 140
             # mask nonvalid data with '-1'; 0x80000000 - the 31st, validity bin
@@ -146,7 +214,9 @@ def calibrate_and_save_TDC_data(
 
         elif firmware_version == "2212b" or firmware_version == "2212s":
             # read data by 32 bit words
-            raw_data = np.fromfile(file, dtype=np.uint32)
+            raw_data = _read_raw_data(
+                file, 65, timestamps, absolute_timestamps
+            )
             # lowest 28 bits are the timestamp; convert to ps
             data_t = (raw_data & 0xFFFFFFF).astype(int) % 140
             # pix address in the given TDC is 2 bits above timestamp

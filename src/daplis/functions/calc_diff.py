@@ -296,7 +296,11 @@ def calculate_differences_1v1(
             "e.g. [[q0, q1], [w0, w1]]"
         )
 
-    pixels_left, pixels_right = utils.pixel_list_transform(pixels)
+    # The two groups are read position by position here, so they have
+    # to keep the order and the repeats they were given in
+    pixels_left, pixels_right = utils.pixel_list_transform(
+        pixels, preserve_pairs=True
+    )
 
     if len(pixels_left) != len(pixels_right):
         raise ValueError(

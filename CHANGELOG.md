@@ -6,6 +6,190 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [Unreleased]
+
+### Added
+
+- `calculate_and_save_timestamp_differences_full_sensor_alt_clean`: the
+  full-sensor reduction with the offset search made independent of the window
+  the caller wants saved, and with the saved differences centred on the
+  coincidence peak. `..._full_sensor_alt` is unchanged.
+
+  - The search tolerance is no longer `min(scan_window, delta_window)` but a
+    ladder of its own - 5, 20, 50, 200 and 1000 ns, tightest first, the first
+    rung with a confirmed peak winning - capped at `delta_window` and
+    overridable with `scan_window`. Asking for a wider histogram used to widen
+    the search and let it settle on a noise lag.
+
+  - The peak test bins at a fixed width in ps (`peak_bin_ps`, default 100)
+    instead of cutting the window into 200 bins, so the bin no longer follows
+    the window: 500 ps at +-50 ns but 5 ns at +-500 ns diluted a 200 ps peak by
+    a factor of three in significance. The threshold it must pass now allows
+    for how many bins were searched, `5 + sqrt(2 ln bins)` sigma, which is the
+    same test at any window - and a stricter one than the flat 5 sigma, which
+    at 200 bins amounted to a global 2 sigma.
+
+  - A candidate offset must also show a peak of *measurable width*.
+    `_peak_shape` returns nan for a structure that fills the window instead of
+    sitting inside it, and significance alone would accept one: on a 10 MHz
+    pulsed laser the tightest rung of the ladder found such a rise at 989 sigma
+    and took it, saving a window with no peak in it while the real 202 ps peak
+    sat at another lag.
+
+  - Every stretch of a run is located before any of it is saved. A stretch
+    whose offset came from the pair density rather than from a peak has its
+    differences centred on a guess; on its own that is a null measurement and
+    worth keeping, but in the same `.feather` as a stretch that does have a
+    peak it is only dilution, and nothing can separate them afterwards. Those
+    stretches are therefore left out whenever at least one other stretch was
+    confirmed, with a message saying which and why.
+
+  - Pooling for the offset search is bounded by the memory ceiling alone. The
+    lag search is kept inside its own budget by trimming the pool afterwards,
+    and confirming a candidate costs far less per photon than the lag search
+    does - it looks at one lag rather than all of them - so stopping the pool
+    early for the search's sake was throwing away the confirmation's
+    sensitivity.
+
+  - `centre_on_peak` (default True) saves the differences relative to the
+    coincidence peak rather than to the located offset, so the peak lands at
+    zero whatever window was asked for, no window can clip it, and the
+    stretches of a run - which each have their own counter epoch, and so their
+    own peak position - can be histogrammed together. The offset itself comes
+    back as `refined_epoch_ps`.
+
+  - Every photon time is worked out relative to the first cycle of its own
+    stretch. The absolute-timestamp counter runs from the moment the FPGA was
+    configured, so a run started an hour into that sits at 5e15 ps, where a
+    float64 holds whole picoseconds and no more; measured runs are already at
+    1-2 ps of quantisation, and it grows with the FPGA's uptime.
+
+  - `timestamps` is optional: a file taken with `acqTimestamps` holds
+    `cycles * (65 * timestamps + 2)` words, which fixes it. A value that does
+    not fit the file size is refused instead of unpacking the data into
+    nonsense.
+
+  - `known_offset_ps` is gone. The counters restart whenever an FPGA is
+    configured, so an offset measured in one acquisition cannot be used in
+    another, and nothing in the data says whether it belongs.
+
+  - Stretches of a run are found by interval partition rather than by walking
+    the files in the order they are given: a counter cannot emit the same tick
+    twice, so files whose tick ranges overlap are separate acquisitions. The
+    file names carry a counter that the GUI restarts, so sorting by name is not
+    sorting by time - a measured run has its three acquisitions named B, A, C.
+    The file times are used as an independent check where they are acquisition
+    times at all, and a break in the file numbering is never crossed.
+
+  - The half-cycle grid uses `increment / 2` rather than `increment // 2`. The
+    cycle is an odd 1066667 ticks, so the half-cycle is a half-integer and
+    truncating it smeared the acquisition-start remainder by half a tick for
+    every half-cycle the two acquisitions drift apart.
+
+  - Every stretch's result is returned in `segments`, each with
+    `peak_sigma_ps`, `peak_significance`, `peak_counts`, `search_window_ps`,
+    `saved_centre_ps`, `centred_on_peak` and `differences_saved`. The
+    top-level summary is the stretch that saved the most differences rather
+    than the one with the most files.
+
+- `tick_ref` keyword on the private `_unpack_board_file`, defaulting to the
+  previous behaviour.
+
+- `tests/test_delta_t_clean.py`: unit tests for the new helpers
+  (`_peak_shape`, `_timestamps_from_file_size`, `_resolve_timestamps`,
+  `_name_blocks`, `_acquisition_segments`). No data files needed.
+
+- `fit_with_gaussian_full_sensor` takes several pixels of each sensor half,
+  as `[[left, ...], [right, ...]]`, and not just a single pair. Every left
+  pixel is taken against every right one and each pair is fitted and plotted
+  on its own, the way `fit_with_gaussian` does it, and the fit parameters come
+  back as a dictionary keyed by pair. The old `[left, right]` input and its
+  figure names are unchanged.
+
+- `combine` in `fit_with_gaussian_full_sensor` (default False): merge the
+  differences of all the requested pairs into a single peak and fit it once,
+  instead of fitting every pair on its own. The board-to-board skew is one
+  constant shared by every pair, so the pairs stack up and a peak too weak to
+  fit pair by pair can still be measured; the per-pixel delays do not cancel,
+  so the merged peak is wider unless the offset calibration was applied when
+  the differences were calculated.
+
+- `plot_sensor_population` saves what it collected. Every fresh run writes
+  `senpop_data/<file range>_senpop.npy` - the number of timestamps per pixel,
+  the photon rates, and metadata describing the acquisition (files unpacked,
+  board and firmware, `timestamps`, masking, `daplis` version). Every later
+  call for the same range of files replots from that `.npy` without unpacking
+  the data files again, so retrying `y_scale`, `look_for_peaks` or
+  `peak_threshold` is instant on a large dataset. Modelled on how `dapkel`
+  splits computing a hitmap from plotting it.
+
+- `plot_sensor_population_full_sensor` saves and replots the same way, under
+  the same `senpop_data/<file range>_senpop.npy` name in the folder holding
+  the two board folders. The two halves are stored already concatenated into
+  one `(512,)` array, and the metadata carries both boards' file lists and
+  motherboard numbers plus whether every file of the run actually had the
+  absolute timestamps. It takes `rewrite` too.
+
+- `rewrite` in `plot_sensor_population` and
+  `plot_sensor_population_full_sensor` (default False): unpack the data files
+  again and overwrite the saved `.npy`. Needed after the data files change -
+  without it an existing `.npy` for the same range of files is replotted as it
+  is. A replot whose saved acquisition parameters differ from the requested
+  ones says so and names the differences.
+
+- `unpack.has_absolute_timestamps` tells, from the file size alone, whether a
+  data file carries the absolute timestamps: with `acqTimestamps` enabled each
+  acquisition cycle is a two-word counter header plus 65 TDC rows, so whole
+  cycles of that shape mean the file has them. Nothing is read. A truncated
+  file matches neither layout and reads as not having them, which is the case
+  worth looking at either way.
+
+- `unpack.warn_if_no_absolute_timestamps` warns about the data files of a
+  full-sensor run that were acquired without them, naming the files and
+  pointing at `acqTimestamps` in the LinoSPAD2 GUI. Not fatal on its own - the
+  photons are there and counting them per pixel does not need the counter -
+  but nothing downstream can synchronize the two halves, so it is said when
+  the files are first looked at rather than several steps later. The two
+  copies of the same size check inside `delta_t` now share
+  `has_absolute_timestamps` and one message.
+
+### Changed
+
+- **Breaking:** `absolute_timestamps` is gone from the full-sensor functions -
+  `plot_sensor_population_full_sensor` and
+  `calculate_and_save_timestamp_differences_full_sensor`. Each sensor half is
+  read out by its own FPGA and the two are related only through each board's
+  free-running absolute-timestamp counter, so the absolute timestamps are what
+  makes the halves comparable at all, not something to switch on: they are now
+  unpacked by default. The single-board functions
+  (`calculate_and_save_timestamp_differences`, its `_1v1` variant,
+  `collect_data_and_apply_mask`, `plot_sensor_population`) keep the parameter -
+  one board needs no synchronizing.
+  `calculate_and_save_timestamp_differences_full_sensor_alt` never had it.
+
+- **Breaking:** `single_file` is replaced by `max_files` in
+  `plot_sensor_population` and `plot_sensor_population_full_sensor`, matching
+  `dapkel`. `max_files` takes the number of data files to analyze, oldest
+  first - `max_files=1` is the old `single_file=True`, `max_files=10` unpacks
+  the first ten files, and the default None analyzes every file in the folder.
+  Figure names are unchanged.
+
+- `plot_sensor_population` and `plot_sensor_population_full_sensor` raise
+  `FileNotFoundError` when a folder holds no `.dat` files, instead of failing
+  on an empty file list, and `ValueError` on a non-positive `max_files`.
+
+- `plot_sensor_population_full_sensor` draws both figures through the same
+  helpers as `plot_sensor_population`, replacing its own copies of the
+  rate-scaling and peak-legend code.
+
+- `calculate_and_save_timestamp_differences_full_sensor` is marked legacy in
+  its docstring. It still expects the pre-2212 unpacking layout - one array
+  per board with `-2` cycle markers, calibration applied inside the unpacker -
+  and does not run against the current `unpack` module;
+  `calculate_and_save_timestamp_differences_full_sensor_alt` is the maintained
+  full-sensor path.
+
+
 ## [1.5.0] - 2026-08-31
 
 ### Added

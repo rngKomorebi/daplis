@@ -45,7 +45,10 @@ import numpy as np
 import pandas as pd
 from lmfit.models import GaussianModel, LinearModel
 from matplotlib import pyplot as plt
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
 from matplotlib.offsetbox import AnchoredText
+from matplotlib.ticker import MaxNLocator
 from pandas import DataFrame
 from pyarrow import feather as ft
 from scipy import signal as sg
@@ -532,6 +535,13 @@ def fit_with_gaussian(
 
             fit_failed = False
             try:
+                # The Gaussian has four free parameters, so the
+                # histogram must hold at least that many bins;
+                # otherwise 'curve_fit' raises a TypeError
+                if len(n) < 4:
+                    raise RuntimeError(
+                        f"only {len(n)} bins in the histogram"
+                    )
                 par, pcov = utils.fit_gaussian(bin_centers, n)
 
                 # Interpolate for smoother fit plot
@@ -575,10 +585,10 @@ def fit_with_gaussian(
                     ]
                     fit_params[f"{pix_left},{pix_right}"] = params_df
 
-            except RuntimeError:
+            except (RuntimeError, TypeError) as err:
                 print(
                     f"Could not fit pixels {pix_left},{pix_right} "
-                    "(too few data points?)"
+                    f"(too few data points?): {err}"
                 )
                 fit_failed = True
 
@@ -1304,9 +1314,18 @@ def fit_with_gaussian_all(
 
 
 # TODO no data to test full sensor plot
+#: Width of one window of a 'fit_with_gaussian_full_sensor' scan, in ps,
+#: and the step it advances by - the windows tile the range without gaps.
+_SCAN_WINDOW_PS = 100e3
+
+#: Bin multiplier used while scanning: 17.857 ps x 10, fine enough for a
+#: peak of a few hundred ps and coarse enough to keep the counts per bin up.
+_SCAN_MULTIPLIER = 10
+
+
 def fit_with_gaussian_full_sensor(
     path: str,
-    pix_pair: list[int],
+    pix_pair: list[int] | list[list[int]],
     ft_file: str = None,
     range_left: float = -5e3,
     range_right: float = 5e3,
@@ -1316,14 +1335,30 @@ def fit_with_gaussian_full_sensor(
     color_data: str | None = None,
     color_fit: str | None = None,
     title_on: bool = True,
+    combine: bool = False,
     return_fit_params: bool = False,
     pickle_figure: bool = False,
+    show: bool = False,
+    scan: bool = False,
 ) -> DataFrame:
     """Fit with Gaussian function and plot it.
 
-    Fits timestamp differences of a pair of pixels (one from each half
-    of the sensor) with a Gaussian function and plots a histogram of
-    timestamp differences alongside the fit.
+    Fits timestamp differences of pixels from the two halves of the
+    sensor with a Gaussian function and plots a histogram of timestamp
+    differences alongside the fit.
+
+    A single pixel of each half can be given, or a list of pixels of
+    each half. Several pixels are handled the way 'fit_with_gaussian'
+    handles them: every pixel of the left half is taken against every
+    pixel of the right half, and each pair is fitted and plotted on its
+    own. With 'combine' the differences of all those pairs are instead
+    merged into a single histogram and fitted once - the board-to-board
+    skew is one constant shared by every pair, so the pairs stack on top
+    of each other and a peak too weak to fit pair by pair can still be
+    measured. The per-pixel delays of a few ns do not cancel in the
+    merged peak, though, so it comes out wider than a single pair unless
+    the offset calibration was applied when the differences were
+    calculated.
 
     Parameters
     ----------
@@ -1331,22 +1366,35 @@ def fit_with_gaussian_full_sensor(
         Path to the folder containing board sub-folders or the '.feather'
         file with timestamp differences.
     pix_pair : list
-        Two pixel numbers for which the fit is done.
+        Either two pixel numbers, one from each half of the sensor, or
+        two lists of pixel numbers, [[left, ...], [right, ...]], in
+        which case every left pixel is taken against every right one.
+        Pixels of the right half are given as full-sensor indices
+        (256..511), the way the columns of the '.feather' file are
+        named.
     ft_file : str, optional
         Name of the '.feather' file to use for plotting. Can be used
         when the raw '.dat' data is not available. The default is None.
     range_left : float, optional
-        Left edge of the fit window, relative to the located peak
-        center. The default is -5e3.
+        Left edge of the fit window (in ps), as a strict limit on the
+        differences: only those at or above it are fitted and plotted.
+        Absolute, unless 'center' is given, in which case it is taken
+        relative to that. The default is -5e3.
     range_right : float, optional
-        Right edge of the fit window, relative to the located peak
-        center. The default is 5e3.
+        Right edge of the fit window (in ps), as a strict limit on the
+        differences: only those at or below it are fitted and plotted.
+        Absolute, unless 'center' is given, in which case it is taken
+        relative to that. The default is 5e3.
     center : float, optional
-        Peak center (in ps) around which the fit window is applied. For
-        cross-board data the coincidence peak sits at the constant
-        board-to-board skew rather than at zero, so by default (None) the
-        center is located automatically from the data before fitting.
-        Pass a value to force it. The default is None.
+        Peak center (in ps) to take 'range_left'/'range_right' relative
+        to, for scanning a window around a peak whose position is
+        already known. The default is None, in which case the two are
+        used as they are given and the window is the same for every
+        pair. Nothing is located beforehand either way: cross-board
+        coincidence peaks sit at the constant board-to-board skew rather
+        than at zero, so a window left at the default of +-5 ns will
+        usually hold nothing, and the error that follows reports where
+        the differences actually are so the window can be put there.
     multiplier : int, optional
         Bins of delta t histogram should be in units of 17.857 (average
         LinoSPAD2 TDC bin width), this parameter helps with changing the
@@ -1360,31 +1408,90 @@ def fit_with_gaussian_full_sensor(
     title_on : bool, optional
         Switch for turning on/off the title of the plot, the title
         shows the pixels for which the fit is done. The default is True.
+    combine : bool, optional
+        Switch for merging the differences of all the requested pixel
+        pairs into a single peak, fitted and plotted once, instead of
+        fitting every pair on its own. Has no effect when a single pair
+        is requested. The default is False.
     return_fit_params : bool, optional
         Switch for returning the fit parameters for further analysis.
         The default is False.
     pickle_figure : bool, optional
         Switch for pickling the plot. Can be used to extract the plot
         data. The default is False.
+    show : bool, optional
+        Switch for putting the figures on screen. Each one is then kept
+        open by an interactive backend for as long as the session lives.
+        The default is False, in which case the figures are drawn on a
+        bare Agg canvas, saved, and dropped, and no window is created.
+    scan : bool, optional
+        Switch for walking the whole span of the differences in fixed
+        100 ns windows instead of fitting one window, for finding a peak
+        whose position is not known - an HBT peak, say. Each window is
+        fitted and plotted on its own into 'results/fits/scan', named and
+        titled with its limits, and the windows are ranked by the
+        contrast of their fit against its error at the end. Overrides
+        'range_left', 'range_right' and 'multiplier', which say nothing
+        while it is on; 'multiplier' is fixed at 10 for the scan. The
+        default is False.
 
     Raises
     ------
+    TypeError
+        Raised when 'pix_pair' does not hold exactly two elements.
     FileNotFoundError
         Raised when no '.feather' file with timestamp differences is found.
     ValueError
-        Raised when no data for the requested pair of pixels was found
-        in the '.feather' file.
+        Raised when no data for any of the requested pairs of pixels was
+        found in the '.feather' file, or when a single requested pair
+        holds too few differences inside the fit window.
 
     Returns
     -------
-    DataFrame.
-        A dataframe with fit parameters and their standard errors.
-        Returned only if the "return_fit_params" is set to True.
+    dict of DataFrame.
+        Dataframes with fit parameters and their standard errors, one
+        per fitted pair of pixels - or a single one, keyed by the ranges
+        of pixels merged, when 'combine' is used. Returned only if the
+        "return_fit_params" is set to True.
 
     """
-    plt.ion()
+    # A full-sensor fit draws one figure per pixel pair, and an
+    # interactive backend keeps a GPU-backed window alive for every one
+    # of them until the session ends - on top of the differences, which
+    # already fill the memory. Off screen the figures go onto a bare Agg
+    # canvas that pyplot never registers, so nothing is left open.
+    if show:
+        plt.ion()
 
     os.chdir(path)
+
+    # Normalize the pixel input: two pixels, one of each half of the
+    # sensor, or two lists of pixels to take against each other
+    if len(pix_pair) != 2:
+        raise TypeError(
+            "'pix_pair' should hold exactly two elements: the pixel(s) of "
+            "the left half of the sensor and the pixel(s) of the right one"
+        )
+
+    def _to_group(group):
+        """Return one half of the input as a list of pixel numbers."""
+        if isinstance(group, (int, np.integer)) and not isinstance(
+            group, bool
+        ):
+            return [int(group)]
+        group = [int(pixel) for pixel in group]
+        if not group:
+            raise ValueError("'pix_pair' should not hold an empty list")
+        return group
+
+    def _group_label(group):
+        """Return a short name of a group, for keys and file names."""
+        if len(group) == 1:
+            return f"{group[0]}"
+        return f"{min(group)}-{max(group)}"
+
+    pixels_left = _to_group(pix_pair[0])
+    pixels_right = _to_group(pix_pair[1])
 
     if ft_file is not None:
         feather_file_name = os.path.basename(ft_file).split(".")[0]
@@ -1425,144 +1532,212 @@ def fit_with_gaussian_full_sensor(
                 "'.feather' file with timestamps differences was not found"
             )
 
-    if return_fit_params:
-        fit_params = {}
-
     data = ft.read_feather(f"{feather_file}")
 
-    try:
-        data_to_plot = data[f"{pix_pair[0]},{pix_pair[1]}"].dropna()
-    except (ValueError, KeyError):
-        print(f"No data for {pix_pair[0]},{pix_pair[1]}")
-        return fit_params if return_fit_params else None
+    # Collect the differences of every requested pair of pixels
+    collected = {}
+    for pix_left in pixels_left:
+        for pix_right in pixels_right:
+            key = f"{pix_left},{pix_right}"
+            try:
+                column = data[key]
+            except (ValueError, KeyError):
+                print(f"No data for {key}")
+                continue
+            values = np.array(column.dropna())
+            if not values.size:
+                print(f"No data for {key}")
+                continue
+            collected[key] = values
 
-    # Check if there are any finite values
-    if not np.any(~np.isnan(data_to_plot)):
+    if not collected:
         raise ValueError("\nNo data for the requested pixel pair available")
 
-    data_to_plot = data_to_plot.dropna()
-    data_to_plot = np.array(data_to_plot)
-
-    # Cross-board coincidence peaks sit at the constant board-to-board
-    # skew (tens of ns), not at zero. Locate the peak first (coarse
-    # histogram over the full range) and take the fit window relative to
-    # it, so 'range_left'/'range_right' need not bracket zero.
-    if center is None:
-        coarse_locate = np.arange(
-            np.min(data_to_plot), np.max(data_to_plot) + 200, 200
+    if combine and len(collected) > 1:
+        # One peak out of every pair: the board-to-board skew is a single
+        # constant shared by all of them, so the differences are merged as
+        # they are and one center is located for the lot
+        merged_key = (
+            f"{_group_label(pixels_left)},{_group_label(pixels_right)}"
         )
-        if len(coarse_locate) >= 3:
-            n_locate, b_locate = np.histogram(data_to_plot, coarse_locate)
-            center = ((b_locate[:-1] + b_locate[1:]) / 2)[
-                int(np.argmax(n_locate))
-            ]
+        to_fit = {merged_key: np.concatenate(list(collected.values()))}
+        pairs_merged = len(collected)
+    else:
+        to_fit = collected
+        pairs_merged = 1
+
+    fits_directory = os.path.join(path, "results", "fits")
+    os.makedirs(fits_directory, exist_ok=True)
+
+    def _fit_and_plot(
+        data_to_plot, key, window=None, bins_multiplier=None, directory=None
+    ):
+        """Fit one histogram of differences, plot it, save the figure.
+
+        A scan passes its own 'window' (low, high), 'bins_multiplier' and
+        'directory'; a plain fit passes none of them, and the arguments
+        of the call are used instead.
+
+        Returns the dataframe of fit parameters, or None if the fit did
+        not converge.
+        """
+        bin_multiplier = (
+            multiplier if bins_multiplier is None else bins_multiplier
+        )
+        bin_width = 2500 / 140 * bin_multiplier
+        out_directory = fits_directory if directory is None else directory
+        # A scanned window goes into the title and the file name, so the
+        # figures of one scan can be told apart and put back in order.
+        stamp = (
+            ""
+            if window is None
+            else f"_{window[0]:.0f}ps_{window[1]:.0f}ps"
+        )
+        # 'range_left' and 'range_right' are strict limits: the window
+        # fitted and plotted is exactly [range_left, range_right], in the
+        # picoseconds the differences are saved in, so the same numbers
+        # always cut the same window whatever the data holds. Nothing is
+        # located beforehand and no pair can be windowed differently from
+        # the next, which is what makes the window usable for finding a
+        # peak in the first place. Cross-board peaks sit at the constant
+        # board-to-board skew rather than at zero, so the window has to be
+        # put where the peak is - when it misses, the error below says
+        # where the differences actually are. Passing 'center' takes the
+        # window relative to it instead, for scanning a known peak.
+        all_differences = data_to_plot
+        if window is not None:
+            window_low, window_high = float(window[0]), float(window[1])
+        elif center is None:
+            window_low, window_high = float(range_left), float(range_right)
         else:
-            center = float(np.median(data_to_plot))
+            window_low = float(center) + float(range_left)
+            window_high = float(center) + float(range_right)
 
-    # Use the given window (relative to the located center) for trimming
-    data_to_plot = np.delete(
-        data_to_plot, np.argwhere(data_to_plot < center + range_left)
-    )
-    data_to_plot = np.delete(
-        data_to_plot, np.argwhere(data_to_plot > center + range_right)
-    )
-    if data_to_plot.size < 10:
-        raise ValueError(
-            "No (or too few) timestamp differences inside the requested "
-            "range; check 'range_left'/'range_right'/'center', or whether "
-            "a coincidence peak is present at all."
-        )
-
-    # Coarse histogram (double bin width) for a primary guess of the
-    # peak position: the single highest fine bin is dominated by shot
-    # noise at low counts, the coarse maximum is more robust.
-    bins_coarse = np.arange(
-        np.min(data_to_plot),
-        np.max(data_to_plot),
-        2500 / 140 * multiplier * 2,
-    )
-    n_coarse, b_coarse = np.histogram(data_to_plot, bins_coarse)
-    mu_seed = ((b_coarse[:-1] + b_coarse[1:]) / 2)[np.argmax(n_coarse)]
-
-    # Bins must be in units of 17.857 ps (2500/140)
-    bins = np.arange(
-        np.min(data_to_plot),
-        np.max(data_to_plot),
-        2500 / 140 * multiplier,
-    )
-
-    n, b = np.histogram(data_to_plot, bins)
-
-    if normalize:
-        n = n / np.median(n)
-
-    bin_centers = (b - 2500 / 140 * multiplier / 2)[1:]
-
-    fit_failed = False
-    try:
-        # Seed the fit from the coarse peak and constrain it to
-        # physically meaningful values (non-negative amplitude and
-        # background, center inside the window) so that a featureless
-        # or artifact-dominated histogram cannot produce a "successful"
-        # fit with a negative background and nonsense contrast.
-        bin_width = 2500 / 140 * multiplier
-        window_width = bin_centers.max() - bin_centers.min()
-        bkg_seed = float(np.median(n))
-        p0 = [
-            max(float(np.max(n)) - bkg_seed, 1.0),
-            mu_seed,
-            max(150.0, bin_width),
-            max(bkg_seed, 0.0),
+        # One boolean mask rather than two 'np.delete' passes: each of
+        # those built an int64 index array and a full copy of the
+        # differences, and a wide 'delta_window' makes them large.
+        data_to_plot = all_differences[
+            (all_differences >= window_low) & (all_differences <= window_high)
         ]
-        fit_bounds = (
-            [0.0, bin_centers.min(), bin_width / 2, 0.0],
-            [np.inf, bin_centers.max(), window_width, np.inf],
-        )
-        par, pcov = utils.fit_gaussian(
-            bin_centers, n, p0=p0, bounds=fit_bounds
-        )
-
-        if par[2] > window_width / 6:
-            print(
-                f"WARNING: fitted sigma ({par[2]:.0f} ps) is comparable "
-                "to the fitting window; the fit likely captured "
-                "background or an artifact, not a coincidence peak. "
-                "A ~21 ns-sigma hump spanning +-52 ns means the data "
-                "was taken with the 52 ns timestamp ceiling (TDC "
-                "trigger mux set to 0 instead of 2)."
+        if data_to_plot.size < 10:
+            # Say where the differences are, so the window can be put on
+            # them: the peak position is usually the very thing the window
+            # is being moved around to find.
+            spread = np.arange(
+                all_differences.min(), all_differences.max() + 200, 200
             )
-        if par[2] < bin_width * 0.6:
-            print(
-                f"WARNING: fitted sigma ({par[2]:.0f} ps) is below the "
-                f"bin width ({bin_width:.0f} ps); the fit likely "
-                "collapsed onto a single-bin noise fluctuation, meaning "
-                "no real coincidence peak was found (or the bins are "
-                "too coarse for the peak - try a smaller 'multiplier')."
-            )
-        if not normalize and par[0] < 5 * np.sqrt(max(par[3], 1.0)):
-            print(
-                f"WARNING: fitted peak amplitude ({par[0]:.1f} counts) "
-                "is not statistically significant against the "
-                f"background ({par[3]:.1f} counts per bin); there is "
-                "likely no real coincidence peak in this window."
+            if spread.size >= 3:
+                counts_all, edges_all = np.histogram(all_differences, spread)
+                busiest = ((edges_all[:-1] + edges_all[1:]) / 2)[
+                    int(np.argmax(counts_all))
+                ]
+                where = f"they are densest around {busiest:.0f} ps"
+            else:
+                where = (
+                    f"they sit around {np.median(all_differences):.0f} ps"
+                )
+            raise ValueError(
+                f"Only {data_to_plot.size} of the {all_differences.size} "
+                f"timestamp differences of {key} fall between "
+                f"{window_low:.0f} and {window_high:.0f} ps. They span "
+                f"{all_differences.min():.0f} ... "
+                f"{all_differences.max():.0f} ps and {where}. "
+                "'range_left'/'range_right' are strict limits, so move them "
+                "onto the peak - or pass 'center' to have them taken "
+                "relative to it."
             )
 
-        # Interpolate for smoother fit plot
-        to_fit_b = np.linspace(
-            np.min(bin_centers), np.max(bin_centers), len(bin_centers) * 100
+        # Coarse histogram (double bin width) for a primary guess of the
+        # peak position: the single highest fine bin is dominated by shot
+        # noise at low counts, the coarse maximum is more robust.
+        bins_coarse = np.arange(
+            np.min(data_to_plot),
+            np.max(data_to_plot),
+            bin_width * 2,
         )
-        to_fit_n = utils.gaussian(to_fit_b, par[0], par[1], par[2], par[3])
+        n_coarse, b_coarse = np.histogram(data_to_plot, bins_coarse)
+        mu_seed = ((b_coarse[:-1] + b_coarse[1:]) / 2)[np.argmax(n_coarse)]
 
-        perr = np.sqrt(np.diag(pcov))
-        contrast = par[0] / par[3] * 100
-        contrast_error = utils.error_propagation_division(
-            par[0], perr[0], par[3], perr[3]
+        # Bins must be in units of 17.857 ps (2500/140)
+        bins = np.arange(
+            np.min(data_to_plot),
+            np.max(data_to_plot),
+            bin_width,
         )
 
-        # Contrast error in %
-        contrast_error = contrast_error * 100
+        n, b = np.histogram(data_to_plot, bins)
 
-        if return_fit_params:
+        if normalize:
+            n = n / np.median(n)
+
+        bin_centers = (b - bin_width / 2)[1:]
+
+        params_df = None
+        fit_failed = False
+        try:
+            # Seed the fit from the coarse peak and constrain it to
+            # physically meaningful values (non-negative amplitude and
+            # background, center inside the window) so that a featureless
+            # or artifact-dominated histogram cannot produce a "successful"
+            # fit with a negative background and nonsense contrast.
+            window_width = bin_centers.max() - bin_centers.min()
+            bkg_seed = float(np.median(n))
+            p0 = [
+                max(float(np.max(n)) - bkg_seed, 1.0),
+                mu_seed,
+                max(150.0, bin_width),
+                max(bkg_seed, 0.0),
+            ]
+            fit_bounds = (
+                [0.0, bin_centers.min(), bin_width / 2, 0.0],
+                [np.inf, bin_centers.max(), window_width, np.inf],
+            )
+            par, pcov = utils.fit_gaussian(
+                bin_centers, n, p0=p0, bounds=fit_bounds
+            )
+
+            if par[2] > window_width / 6:
+                print(
+                    f"WARNING: fitted sigma ({par[2]:.0f} ps) is comparable "
+                    "to the fitting window; the fit likely captured "
+                    "background or an artifact, not a coincidence peak. "
+                    "A ~21 ns-sigma hump spanning +-52 ns means the data "
+                    "was taken with the 52 ns timestamp ceiling (TDC "
+                    "trigger mux set to 0 instead of 2)."
+                )
+            if par[2] < bin_width * 0.6:
+                print(
+                    f"WARNING: fitted sigma ({par[2]:.0f} ps) is below the "
+                    f"bin width ({bin_width:.0f} ps); the fit likely "
+                    "collapsed onto a single-bin noise fluctuation, meaning "
+                    "no real coincidence peak was found (or the bins are "
+                    "too coarse for the peak - try a smaller 'multiplier')."
+                )
+            if not normalize and par[0] < 5 * np.sqrt(max(par[3], 1.0)):
+                print(
+                    f"WARNING: fitted peak amplitude ({par[0]:.1f} counts) "
+                    "is not statistically significant against the "
+                    f"background ({par[3]:.1f} counts per bin); there is "
+                    "likely no real coincidence peak in this window."
+                )
+
+            # Interpolate for smoother fit plot
+            to_fit_b = np.linspace(
+                np.min(bin_centers),
+                np.max(bin_centers),
+                len(bin_centers) * 100,
+            )
+            to_fit_n = utils.gaussian(to_fit_b, par[0], par[1], par[2], par[3])
+
+            perr = np.sqrt(np.diag(pcov))
+            contrast = par[0] / par[3] * 100
+            contrast_error = utils.error_propagation_division(
+                par[0], perr[0], par[3], perr[3]
+            )
+
+            # Contrast error in %
+            contrast_error = contrast_error * 100
+
             params_df = pd.DataFrame()
             params_df["Fit parameter"] = [
                 "center (ps)",
@@ -1580,77 +1755,185 @@ def fit_with_gaussian_full_sensor(
                 contrast,
                 contrast_error,
             ]
-            fit_params[f"{pix_pair[0]},{pix_pair[1]}"] = params_df
 
-    except RuntimeError:
-        print(
-            f"Could not fit pixels {pix_pair[0]},{pix_pair[1]} "
-            "(too few data points?)"
+        except RuntimeError:
+            print(f"Could not fit pixels {key} (too few data points?)")
+            fit_failed = True
+
+        if show:
+            fig, ax = plt.subplots()
+        else:
+            # 'frameon' is forced the way 'plt.figure' forces it: a style
+            # may leave 'figure.frameon' off, and a figure built straight
+            # from the class honours that and saves with a transparent
+            # background, while the pyplot path silently overrides it.
+            # The two paths have to put out the same picture.
+            fig = Figure(frameon=True)
+            FigureCanvasAgg(fig)
+            ax = fig.add_subplot(111)
+        fig.subplots_adjust(top=0.94, right=0.93)
+        ax.xaxis.set_major_locator(MaxNLocator(5))
+        ax.set_xlabel(r"$\Delta$t (ps)")
+        ax.set_ylabel("# of coincidences (-)")
+        ax.step(b[1:], n, color=color_data, label="Data")
+
+        if not fit_failed:
+            ax.plot(
+                to_fit_b,
+                to_fit_n,
+                "-",
+                color=color_fit,
+                label="Gaussian fit\n"
+                "σ=({p1}±{pe1}) ps\n"
+                "μ=({p2}±{pe2}) ps\n"
+                "C=({contrast}±{contrast_error}) %".format(
+                    p1=format(par[2], ".0f"),
+                    p2=format(par[1], ".0f"),
+                    pe1=format(perr[2], ".0f"),
+                    pe2=format(perr[1], ".0f"),
+                    contrast=format(contrast, ".1f"),
+                    contrast_error=format(contrast_error, ".1f"),
+                ),
+            )
+        else:
+            at = AnchoredText(
+                "Could not fit",
+                loc="upper right",
+                prop=dict(size="x-small", color="red", weight="bold"),
+                frameon=True,
+            )
+            at.patch.set_boxstyle("round,pad=0.4")
+            at.patch.set_edgecolor("red")
+            at.patch.set_alpha(0.8)
+            ax.add_artist(at)
+
+        ax.legend(loc="best")
+        if title_on is True:
+            pix_left_title, pix_right_title = key.split(",")
+            title = (
+                "Gaussian fit of delta t histogram, pixels "
+                f"{pix_left_title}, {pix_right_title}"
+            )
+            if pairs_merged > 1:
+                title += f" ({pairs_merged} pairs combined)"
+            if window is not None:
+                title += (
+                    f"\nwindow [{window_low:.0f}, {window_high:.0f}] ps"
+                )
+            ax.set_title(title)
+
+        fig.savefig(
+            os.path.join(
+                out_directory,
+                f"{feather_file_name}_pixels_{key}_fit{stamp}.png",
+            )
         )
-        fit_failed = True
 
-    fig, ax = plt.subplots()
-    fig.subplots_adjust(top=0.94, right=0.93)
-    ax.xaxis.set_major_locator(plt.MaxNLocator(5))
-    ax.set_xlabel(r"$\Delta$t (ps)")
-    ax.set_ylabel("# of coincidences (-)")
-    ax.step(b[1:], n, color=color_data, label="Data")
+        if pickle_figure:
+            with open(
+                os.path.join(
+                    out_directory,
+                    f"{feather_file_name}_pixels_{key}_fit{stamp}.pkl",
+                ),
+                "wb",
+            ) as f:
+                pickle.dump(fig, f)
 
-    if not fit_failed:
-        ax.plot(
-            to_fit_b,
-            to_fit_n,
-            "-",
-            color=color_fit,
-            label="Gaussian fit\n"
-            "\u03c3=({p1}\u00b1{pe1}) ps\n"
-            "\u03bc=({p2}\u00b1{pe2}) ps\n"
-            "C=({contrast}\u00b1{contrast_error}) %".format(
-                p1=format(par[2], ".0f"),
-                p2=format(par[1], ".0f"),
-                pe1=format(perr[2], ".0f"),
-                pe2=format(perr[1], ".0f"),
-                contrast=format(contrast, ".1f"),
-                contrast_error=format(contrast_error, ".1f"),
-            ),
-        )
-    else:
-        at = AnchoredText(
-            "Could not fit",
-            loc="upper right",
-            prop=dict(size="x-small", color="red", weight="bold"),
-            frameon=True,
-        )
-        at.patch.set_boxstyle("round,pad=0.4")
-        at.patch.set_edgecolor("red")
-        at.patch.set_alpha(0.8)
-        ax.add_artist(at)
+        if not show:
+            # pyplot never held it, so clearing it releases the artists
+            # now instead of at the next collection
+            fig.clear()
 
-    ax.legend(loc="best")
-    if title_on is True:
-        ax.set_title(
-            "Gaussian fit of delta t histogram, pixels "
-            f"{pix_pair[0]}, {pix_pair[1]}"
-        )
+        return params_df
 
-    try:
-        os.chdir(os.path.join(path, "results/fits"))
-    except FileNotFoundError:
-        os.makedirs(os.path.join(path, "results/fits"))
-        os.chdir(os.path.join(path, "results/fits"))
+    fit_params = {}
 
-    plt.savefig(
-        f"{feather_file_name}_pixels_{pix_pair[0]},{pix_pair[1]}_fit.png"
-    )
+    if scan:
+        # Hunting for an HBT peak: nothing says where it sits, so instead
+        # of placing one window by hand the whole span of the differences
+        # is walked in fixed windows. The window and the binning are the
+        # scan's own - 'range_left', 'range_right' and 'multiplier' say
+        # nothing here.
+        scan_directory = os.path.join(fits_directory, "scan")
+        os.makedirs(scan_directory, exist_ok=True)
+        found = []
+        for key, values in to_fit.items():
+            # The edges are put on a fixed grid rather than on the data,
+            # so the same windows come up whatever a run happens to span
+            # and two scans can be laid side by side.
+            first = np.floor(values.min() / _SCAN_WINDOW_PS) * _SCAN_WINDOW_PS
+            last = np.ceil(values.max() / _SCAN_WINDOW_PS) * _SCAN_WINDOW_PS
+            edges = np.arange(first, last, _SCAN_WINDOW_PS)
+            print(
+                f"\nScanning {key}: {edges.size} windows of "
+                f"{_SCAN_WINDOW_PS / 1e3:.0f} ns, "
+                f"{first:.0f} ... {last:.0f} ps"
+            )
+            for low in edges:
+                window = (float(low), float(low) + _SCAN_WINDOW_PS)
+                try:
+                    params_df = _fit_and_plot(
+                        values,
+                        key,
+                        window=window,
+                        bins_multiplier=_SCAN_MULTIPLIER,
+                        directory=scan_directory,
+                    )
+                except ValueError:
+                    print(
+                        f"    [{window[0]:.0f}, {window[1]:.0f}] ps: too "
+                        "few differences, skipped"
+                    )
+                    continue
+                if params_df is None:
+                    continue
+                label = f"{key} [{window[0]:.0f},{window[1]:.0f}]"
+                fit_params[label] = params_df
+                # contrast against its own error: a peak worth looking at
+                # stands well above the background of its own window
+                contrast = float(params_df.iloc[4, 1])
+                contrast_error = float(params_df.iloc[5, 1])
+                if contrast_error > 0:
+                    found.append(
+                        (contrast / contrast_error, label, params_df)
+                    )
 
-    if pickle_figure:
-        with open(
-            f"{feather_file_name}_pixels_{pix_pair[0]},{pix_pair[1]}_fit.pkl",
-            "wb",
-        ) as f:
-            pickle.dump(fig, f)
+        if found:
+            found.sort(reverse=True, key=lambda item: item[0])
+            print(
+                f"\nWindows by contrast over its error - a real peak "
+                "stands out here, and every one of them is plotted in "
+                f"'{os.path.join('results', 'fits', 'scan')}':"
+            )
+            for significance, label, params_df in found[:10]:
+                print(
+                    f"    {significance:5.1f}  {label} ps: "
+                    f"center {float(params_df.iloc[0, 1]):.0f} ps, "
+                    f"sigma {float(params_df.iloc[2, 1]):.0f} ps, "
+                    f"contrast {float(params_df.iloc[4, 1]):.1f} %"
+                )
+            print(
+                "    (a fit is reported for every window, so a high place "
+                "on its own is not a detection - read the warnings above "
+                "and look at the figure)"
+            )
+        else:
+            print("\nNo window yielded a fit.")
 
-    os.chdir("../..")
+        return fit_params if return_fit_params else None
+
+    for key, values in to_fit.items():
+        try:
+            params_df = _fit_and_plot(values, key)
+        except ValueError as err:
+            # A single requested pair with nothing to fit is an error; one
+            # empty pair out of many is skipped so the rest still get fitted
+            if len(to_fit) == 1:
+                raise
+            print(f"Skipping {key}: {err}")
+            continue
+        if params_df is not None:
+            fit_params[key] = params_df
 
     return fit_params if return_fit_params else None
 
