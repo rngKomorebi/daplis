@@ -26,19 +26,21 @@ from __future__ import annotations
 
 import glob
 import os
-import sys
-from math import ceil
-from zipfile import ZipFile
+import re
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
-import pandas as pd
 from matplotlib import pyplot as plt
 from pyarrow import feather as ft
 from tqdm import tqdm
 
 from daplis.functions import calc_diff as cd
+from daplis.functions import delta_t as dt
 from daplis.functions import unpack as f_up
 from daplis.functions import utils
+
+#: Sub-folder of the data folder the shared files are written to
+SHARE_DIR = "compact_share"
 
 
 def compact_share_feather(
@@ -53,13 +55,16 @@ def compact_share_feather(
     include_offset: bool = True,
     apply_calibration: bool = True,
     absolute_timestamps: bool = False,
+    cycle_length: float | None = None,
 ):
     """Collect timestamp differences and sensor population, then zip them.
 
     Unpacks data in the given folder, calculates timestamp differences
     and sensor population for the specified pixels, saving the timestamp
     differences to a '.feather' file and the sensor population to a '.txt'
-    file. Both files are then zipped for compact output ready to share.
+    file, in the 'compact_share' folder. Both files are then zipped for
+    compact output ready to share. Every file is unpacked once, for
+    both.
 
     Parameters
     ----------
@@ -78,9 +83,8 @@ def compact_share_feather(
     firmware_version: str
         LinoSPAD2 firmware version. Versions "2212s" (skip) and "2212b"
         (block) are recognized.
-    timestamps : int, optional
-        Number of timestamps per acquisition cycle per pixel. The default
-        is 512.
+    timestamps : int
+        Number of timestamps per acquisition cycle per pixel.
     delta_window : float, optional
         Size of a window to which timestamp differences are compared.
         Differences in that window are saved. The default is 50e3 (50 ns).
@@ -93,18 +97,24 @@ def compact_share_feather(
     absolute_timestamps : bool, optional
         Indicator for data with absolute timestamps. The default is
         False.
+    cycle_length : float, optional
+        Length of one acquisition cycle (ps). The default is None, in
+        which case it is taken from the first file with photons.
 
     Raises
     ------
     TypeError
         Only boolean values of 'rewrite' and string values of
         'firmware_version' are accepted. The first error is raised so
-        that the files are not
-        accidentally overwritten in the case of unclear input.
+        that the files are not accidentally overwritten in the case of
+        unclear input.
+    FileExistsError
+        If the shared files exist and 'rewrite' is False.
 
     Returns
     -------
-    None.
+    str
+        The '.zip' file.
     """
     # parameter type check
     if isinstance(pixels, list) is False:
@@ -113,7 +123,7 @@ def compact_share_feather(
         )
     if isinstance(firmware_version, str) is False:
         raise TypeError(
-            "'firmware_version' should be string, '2212b' or '2208'"
+            "'firmware_version' should be string, '2212s' or '2212b'"
         )
     if isinstance(rewrite, bool) is False:
         raise TypeError("'rewrite' should be boolean")
@@ -124,128 +134,106 @@ def compact_share_feather(
     if isinstance(motherboard_number, str) is False:
         raise TypeError("'motherboard_number' should be string")
 
-    os.chdir(path)
+    path = os.path.abspath(path)
+    files_all = utils.data_files(path)
+    out_file_name = utils.output_name(path)
+    share_path = os.path.join(path, SHARE_DIR)
+    feather_file = os.path.join(share_path, f"{out_file_name}.feather")
+    txt_file = os.path.join(share_path, f"sen_pop_{out_file_name}.txt")
+    zip_file = os.path.join(share_path, f"{out_file_name}.zip")
+    if os.path.isfile(feather_file) and not rewrite:
+        raise FileExistsError(
+            f"{feather_file} already exists and 'rewrite' is False."
+        )
+    os.makedirs(share_path, exist_ok=True)
+    dt._remove_numbered_feather_files(share_path, out_file_name)
 
-    files_all = sorted(glob.glob("*.dat*"))
+    pixel_coordinates = dt._pixel_coordinates(firmware_version)
+    pixels = utils.pixel_list_transform(pixels)
+    pixels_to_collect = sorted({p for group in pixels for p in group})
+    calibration = None
+    if apply_calibration:
+        calibration = dt._single_board_calibration(
+            daughterboard_number,
+            motherboard_number,
+            firmware_version,
+            include_offset,
+        )
 
-    out_file_name = files_all[0][:-4] + "-" + files_all[-1][:-4]
-
-    # check if feather file exists and if it should be rewrited
-    feather_file = os.path.join(
-        path, "compact_share", f"{out_file_name}.feather"
-    )
-
-    utils.file_rewrite_handling(feather_file, rewrite)
-
-    # Collect the data for the required pixels
     print(
         "\n> > > Collecting data for delta t plot for the requested "
         "pixels and saving it to .feather in a cycle < < <\n"
     )
-    if firmware_version == "2212s":
-        # for transforming pixel number into TDC number + pixel
-        # coordinates in that TDC
-        pix_coor = np.arange(256).reshape(4, 64).T
-    elif firmware_version == "2212b":
-        pix_coor = np.arange(256).reshape(64, 4)
-    else:
-        print("\nFirmware version is not recognized.")
-        sys.exit()
 
-    # Prepare array for sensor population
-    valid_per_pixel = np.zeros(256, dtype=int)
-
-    for i in tqdm(range(ceil(len(files_all))), desc="Collecting data"):
-        file = files_all[i]
-
-        # Prepare a dictionary for output
-        deltas_all = {}
-
-        # Unpack data for the requested pixels into dictionary
-        if not absolute_timestamps:
-            data_all = f_up.unpack_binary_data(
+    valid_per_pixel = np.zeros(256, dtype=np.int64)
+    for file_index, file in enumerate(
+        tqdm(files_all, desc="Collecting data")
+    ):
+        if absolute_timestamps:
+            data_pixels, data_timestamps, _ = (
+                f_up.unpack_binary_data_with_absolute_timestamps(
+                    file,
+                    daughterboard_number,
+                    motherboard_number,
+                    firmware_version,
+                    timestamps,
+                )
+            )
+        else:
+            data_pixels, data_timestamps = f_up.unpack_binary_data(
                 file,
                 daughterboard_number,
                 motherboard_number,
                 firmware_version,
                 timestamps,
-                include_offset,
-                apply_calibration,
-            )
-        else:
-            data_all, _ = f_up.unpack_binary_data_with_absolute_timestamps(
-                file,
-                daughterboard_number,
-                motherboard_number,
-                firmware_version,
-                timestamps,
-                include_offset,
-                apply_calibration,
             )
 
-        deltas_all = cd.calculate_differences(
-            data_all, pixels, pix_coor, delta_window
+        # Sensor population: valid timestamps per pixel
+        valid = data_timestamps >= 0
+        tdc_of = np.broadcast_to(
+            np.arange(data_timestamps.shape[0])[:, None],
+            data_timestamps.shape,
+        )
+        valid_per_pixel += np.bincount(
+            pixel_coordinates[tdc_of[valid], data_pixels[valid]],
+            minlength=256,
         )
 
-        # Collect sensor population
-        for k in range(256):
-            tdc, pix = np.argwhere(pix_coor == k)[0]
-            valid_per_pixel[k] += np.count_nonzero(data_all[tdc][:, 0] == pix)
+        if cycle_length is None:
+            if not valid.any():
+                continue
+            cycle_length = int(np.max(data_timestamps[valid]) * 2500 / 140)
 
-        # Save data as a .feather file in a cycle so data is not lost
-        # in the case of failure close to the end
-        data_for_plot_df = pd.DataFrame.from_dict(deltas_all, orient="index")
-        del deltas_all
-        data_for_plot_df = data_for_plot_df.T
-        try:
-            os.chdir("compact_share")
-        except FileNotFoundError:
-            os.mkdir("compact_share")
-            os.chdir("compact_share")
-        feather_file = f"{out_file_name}.feather"
-        txt_file = (f"sen_pop_{out_file_name}.txt",)
-        if os.path.isfile(feather_file):
-            # Append delta t data
-            existing_data = ft.read_feather(feather_file)
-            combined_data = pd.concat(
-                [existing_data, data_for_plot_df], axis=0
-            )
-            ft.write_feather(combined_data, feather_file)
-            # Append sensor population data
-            existing_data = np.genfromtxt(txt_file, delimiter="\t", dtype=int)
-            combined_data = existing_data + valid_per_pixel
-            np.savetxt(
-                f"sen_pop_{out_file_name}.txt",
-                combined_data,
-                fmt="%d",
-                delimiter="\t",
-            )
-        else:
-            ft.write_feather(data_for_plot_df, feather_file)
-            np.savetxt(
-                f"sen_pop_{out_file_name}.txt",
-                valid_per_pixel,
-                fmt="%d",
-                delimiter="\t",
-            )
-        os.chdir("..")
-
-    os.chdir("compact_share")
-
-    # Create a ZipFile Object
-    with ZipFile(f"{out_file_name}.zip", "w") as zip_object:
-        # Adding files that need to be zipped
-        zip_object.write(f"{out_file_name}.feather")
-        zip_object.write(f"sen_pop_{out_file_name}.txt")
-
-        print(
-            "\n> > > Timestamp differences are saved as {file}.feather and "
-            "sensor population as sen_pop.txt in "
-            "{path} < < <".format(
-                file=out_file_name,
-                path=path + r"\delta_ts_data",
-            )
+        selected = dt._select_pixel_timestamps(
+            data_pixels,
+            data_timestamps,
+            pixels_to_collect,
+            pixel_coordinates,
+            timestamps,
+            cycle_length + 2 * delta_window,
+            calibration,
         )
+        deltas = cd.calculate_differences(selected, pixels, delta_window)
+        ft.write_feather(
+            dt._wide_feather_table(deltas),
+            os.path.join(share_path, f"{out_file_name}_{file_index}.feather"),
+        )
+
+    dt._combine_intermediate_feather_files(
+        path, out_file_name=out_file_name, folder=SHARE_DIR
+    )
+    np.savetxt(txt_file, valid_per_pixel, fmt="%d", delimiter="\t")
+
+    with ZipFile(zip_file, "w", compression=ZIP_DEFLATED) as zip_object:
+        zip_object.write(feather_file, arcname=os.path.basename(feather_file))
+        zip_object.write(txt_file, arcname=os.path.basename(txt_file))
+
+    print(
+        f"\n> > > Timestamp differences are saved as {out_file_name}.feather "
+        f"and sensor population as {os.path.basename(txt_file)} in "
+        f"{share_path}, both zipped into {os.path.basename(zip_file)} < < <"
+    )
+    return zip_file
 
 
 def plot_shared(
@@ -258,74 +246,63 @@ def plot_shared(
 ):
     """Plot sensor population from a '.txt' file.
 
-    Plots the sensor population plot fro ma '.txt' file that is saved
-    with the function above. Plot is saved in the
-    'results/sensor_population' folder, which is created in the case it
-    does not exist.
+    Plots the sensor population plot from a '.txt' file saved by
+    'compact_share_feather'. Plot is saved in the
+    'results/sensor_population' folder under 'path', which is created
+    in the case it does not exist.
 
     Parameters
     ----------
     path : str
-        Path to the '.txt' file with precompiled data.
+        Path to the folder with the '.txt' file with precompiled data.
     daughterboard_number : str
         The LinoSPAD2 daughterboard number.
     motherboard_number : str
         The LinoSPAD2 motherboard number.
     show_fig : bool, optional
-        Switch for showing the plot. The default is False.
+        Keep the figure open after saving, for display. The default is
+        False, in which case it is closed.
     app_mask : bool, optional
         Switch for applying the mask on warm/hot pixels. The default is
         True.
     color : str, optional
-        Color for the plot. The default is 'salmon'.
+        Color for the plot. The default is None, the colour cycle's.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
 
     Raises
     ------
-    IndexError
-        _description_
+    FileNotFoundError
+        If no '.txt' file is in the folder.
     """
-    os.chdir(path)
-
-    try:
-        file = glob.glob("*.txt*")[0]
-    except IndexError as exc:
-        raise IndexError(
-            ".txt file not found - check the folder"
-        ) from exc
-
-    file_name = file[:-4]
+    path = os.path.abspath(path)
+    found = sorted(
+        glob.glob(os.path.join(utils.glob_escape(path), "sen_pop_*.txt"))
+    ) or sorted(glob.glob(os.path.join(utils.glob_escape(path), "*.txt")))
+    if not found:
+        raise FileNotFoundError(f".txt file not found in {path}")
+    file = found[0]
+    file_name = os.path.splitext(os.path.basename(file))[0]
 
     data = np.genfromtxt(file, delimiter="")
 
     # Apply mask if requested
     if app_mask is True:
-        path_to_back = os.getcwd()
-        path_to_mask = os.path.realpath(__file__) + "/../.." + "/params/masks"
-        os.chdir(path_to_mask)
-        file_mask = glob.glob(
-            f"*{daughterboard_number}_{motherboard_number}*"
-        )[0]
-        mask = np.genfromtxt(file_mask).astype(int)
-        data[mask] = 0
-        os.chdir(path_to_back)
+        data[utils.apply_mask(daughterboard_number, motherboard_number)] = 0
 
-    if show_fig is True:
-        plt.ion()
-    else:
-        plt.ioff()
-
-    plt.figure()
+    fig = plt.figure()
     plt.xlabel("Pixel (-)")
     plt.ylabel("Photons (-)")
     plt.plot(data, "o-", color=color)
 
-    try:
-        os.chdir("results/sensor_population")
-    except Exception:
-        os.makedirs("results/sensor_population")
-        os.chdir("results/sensor_population")
-    plt.savefig(f"{file_name}.png")
-    os.chdir("..")
+    folder = utils.results_folder(path, "sensor_population")
+    fig.savefig(os.path.join(folder, f"{file_name}.png"))
+    if not show_fig:
+        plt.close(fig)
+    return fig
 
 
 def collect_and_plot_timestamp_differences_shared_feather(
@@ -340,14 +317,15 @@ def collect_and_plot_timestamp_differences_shared_feather(
 ):
     """Collect and plot timestamp differences from a '.feather' file.
 
-    Plots timestamp differences from a '.feather' file as a grid of
-    histograms and as a single plot. For plotting from the shared
-    '.feather' files.
+    Plots timestamp differences from a shared '.feather' file as a grid
+    of histograms (one histogram for two pixels), with the number of
+    differences within 1 ns of the peak in each title. The plot is
+    saved in the 'results/delta_t' folder under 'path' and closed.
 
     Parameters
     ----------
     path : str
-        Path to data files.
+        Path to the folder with the shared '.feather' file.
     pixels : list
         List of pixel numbers for which the timestamp differences
         should be plotted.
@@ -365,146 +343,53 @@ def collect_and_plot_timestamp_differences_shared_feather(
         Switch for plotting the histograms with the same y-axis.
         The default is False.
     color : str, optional
-        Color for the plot. The default is 'rebeccapurple'.
+        Color for the plot. The default is None, the colour cycle's.
 
     Raises
     ------
     TypeError
         Only boolean values of 'rewrite' are accepted. The error is
         raised so that the plot does not accidentally gets rewritten.
+    FileNotFoundError
+        If no '.feather' file is in the folder.
 
     Returns
     -------
-    None.
+    matplotlib.figure.Figure
+        The figure, already saved and closed.
     """
     # parameter type check
     if isinstance(rewrite, bool) is not True:
         raise TypeError("'rewrite' should be boolean")
-    plt.ioff()
-    os.chdir(path)
+    path = os.path.abspath(path)
 
-    file = glob.glob("*.feather")[0]
-    feather_file_name = file[:-8]
+    # the shared file, not a numbered intermediate one of an aborted run
+    found = [
+        file
+        for file in sorted(
+            glob.glob(os.path.join(utils.glob_escape(path), "*.feather"))
+        )
+        if not re.fullmatch(r".*_\d+\.feather", os.path.basename(file))
+    ]
+    if not found:
+        raise FileNotFoundError(f"No '.feather' file found in {path}")
+    feather_file = found[0]
+    plot_name = os.path.splitext(os.path.basename(feather_file))[0]
+    dt._check_plot_rewrite(path, plot_name, rewrite)
 
     print(
         "\n> > > Plotting timestamps differences as a grid of histograms < < <"
     )
-
-    if len(pixels) > 2:
-        fig, axs = plt.subplots(
-            len(pixels) - 1,
-            len(pixels) - 1,
-            figsize=(5.5 * len(pixels), 5.5 * len(pixels)),
-        )
-        for ax in axs:
-            for x in ax:
-                x.axes.set_axis_off()
-    else:
-        fig = plt.figure(figsize=(14, 14))
-
-    # check if the y limits of all plots should be the same
-    if same_y is True:
-        y_max_all = 0
-
-    for q in tqdm(range(len(pixels)), desc="Row in plot"):
-        for w in range(len(pixels)):
-            if w <= q:
-                continue
-            if len(pixels) > 2:
-                axs[q][w - 1].axes.set_axis_on()
-            try:
-                # keep only the required column in memory
-                data_to_plot = ft.read_feather(
-                    f"{feather_file_name}.feather",
-                    columns=[f"{pixels[q]},{pixels[w]}"],
-                ).dropna()
-            except ValueError:
-                continue
-
-            # prepare the data for plot
-            data_to_plot = np.array(data_to_plot)
-            data_to_plot = np.delete(
-                data_to_plot, np.argwhere(data_to_plot < range_left)
-            )
-            data_to_plot = np.delete(
-                data_to_plot, np.argwhere(data_to_plot > range_right)
-            )
-
-            try:
-                bins = np.arange(
-                    np.min(data_to_plot),
-                    np.max(data_to_plot),
-                    17.857 * step,
-                )
-            except ValueError:
-                print(
-                    f"\nCouldn't calculate bins for {q}-{w} pair: probably not "
-                    "enough delta ts."
-                )
-                continue
-
-            if len(pixels) > 2:
-                axs[q][w - 1].set_xlabel("\u0394t (ps)")
-                axs[q][w - 1].set_ylabel("# of coincidences (-)")
-                n, b, p = axs[q][w - 1].hist(
-                    data_to_plot,
-                    bins=bins,
-                    color=color,
-                )
-            else:
-                plt.xlabel("\u0394t (ps)")
-                plt.ylabel("# of coincidences (-)")
-                n, b, p = plt.hist(
-                    data_to_plot,
-                    bins=bins,
-                    color=color,
-                )
-
-            try:
-                peak_max_pos = np.argmax(n).astype(np.intc)
-                # 2 ns window around peak
-                win = int(1000 / ((range_right - range_left) / 100))
-                peak_max = np.sum(n[peak_max_pos - win : peak_max_pos + win])
-            except ValueError:
-                peak_max = None
-
-            if same_y is True:
-                try:
-                    y_max = np.max(n)
-                except ValueError:
-                    y_max = 0
-                    print("\nCould not find maximum y value\n")
-                if y_max_all < y_max:
-                    y_max_all = y_max
-                if len(pixels) > 2:
-                    axs[q][w - 1].set_ylim(0, y_max + 4)
-                else:
-                    plt.ylim(0, y_max + 4)
-
-            if len(pixels) > 2:
-                axs[q][w - 1].set_xlim(range_left - 100, range_right + 100)
-                axs[q][w - 1].set_title(
-                    f"Pixels {pixels[q]},{pixels[w]}\nPeak in 2 ns window: {int(peak_max)}"
-                )
-            else:
-                plt.xlim(range_left - 100, range_right + 100)
-                plt.title(
-                    f"Pixels {pixels[q]},{pixels[w]}"
-                )
-
-            try:
-                os.chdir("results/delta_t")
-            except FileNotFoundError:
-                os.makedirs("results/delta_t")
-                os.chdir("results/delta_t")
-            fig.tight_layout()  # for perfect spacing between the plots
-            plt.savefig(
-                f"{feather_file_name}_delta_t_grid.png"
-            )
-            os.chdir("../..")
-    print(
-        "\n> > > Plot is saved as {file} in {path}< < <".format(
-            file=feather_file_name + "_delta_t_grid.png",
-            path=path + "/results/delta_t",
-        )
+    fig, plotted, missing = dt._plot_delta_t_grid(
+        feather_file,
+        dt._flatten(pixels),
+        range_left,
+        range_right,
+        step,
+        same_y,
+        color,
+        peak_in_title=True,
+        single_figsize=(14, 14),
     )
+    dt._save_delta_t_grid(fig, path, plot_name, rewrite, False, plotted, missing)
+    return fig

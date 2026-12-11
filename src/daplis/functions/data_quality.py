@@ -53,7 +53,6 @@ from __future__ import annotations
 
 import glob
 import os
-import sys
 from datetime import datetime
 
 import numpy as np
@@ -65,6 +64,55 @@ from tqdm import tqdm
 
 from daplis.functions import unpack as f_up
 from daplis.functions import utils
+from daplis.functions.delta_t import _pixel_coordinates
+
+
+def _unpack(
+    file,
+    daughterboard_number,
+    motherboard_number,
+    firmware_version,
+    timestamps,
+    absolute_timestamps,
+):
+    """Unpack one data file, with or without absolute timestamps."""
+    if absolute_timestamps:
+        data_pixels, data_timestamps, _ = (
+            f_up.unpack_binary_data_with_absolute_timestamps(
+                file,
+                daughterboard_number,
+                motherboard_number,
+                firmware_version,
+                timestamps,
+            )
+        )
+        return data_pixels, data_timestamps
+    return f_up.unpack_binary_data(
+        file,
+        daughterboard_number,
+        motherboard_number,
+        firmware_version,
+        timestamps,
+    )
+
+
+def _population_per_cycle(data_pixels, data_timestamps, pix_coor, timestamps):
+    """Count the valid timestamps of every pixel in every cycle.
+
+    Returns an array of shape (256, cycles).
+    """
+    cycles = data_timestamps.shape[1] // timestamps
+    valid = data_timestamps >= 0
+    pixel = pix_coor[
+        np.arange(data_timestamps.shape[0])[:, None], data_pixels
+    ]
+    cycle = np.broadcast_to(
+        np.arange(data_timestamps.shape[1]) // timestamps,
+        data_timestamps.shape,
+    )
+    return np.bincount(
+        pixel[valid] * cycles + cycle[valid], minlength=256 * cycles
+    ).reshape(256, cycles)
 
 
 def sensor_population_by_cycle(
@@ -85,6 +133,11 @@ def sensor_population_by_cycle(
     """
     Collect sensor population data by acquisition cycle.
 
+    Counts the valid timestamps of every pixel in every acquisition
+    cycle of one data file and plots the sensor population of the
+    chosen cycles. The plots are saved in
+    'results/data_quality/senpop_cycle' under 'path' and closed.
+
     Parameters
     ----------
     path : str
@@ -102,11 +155,10 @@ def sensor_population_by_cycle(
     app_mask : bool, optional
         Switch for applying pixel mask. The default is True.
     include_offset : bool, optional
-        Switch for applying offset calibration. The default is True.
+        Not used: counting photons needs no calibration. Kept so that
+        existing calls keep working. The default is False.
     apply_calibration : bool, optional
-        Switch for applying TDC and offset calibration. If set to 'True'
-        while include_offset is set to 'False', only the TDC calibration is
-        applied. The default is True.
+        Not used, as 'include_offset'. The default is True.
     absolute_timestamps : bool, optional
         Indicator for data with absolute timestamps. The default is
         False.
@@ -120,117 +172,78 @@ def sensor_population_by_cycle(
         only in the case no cycles to plot were given manually. The
         default is 0.
     chosen_file : int, optional
-        Index of the chosen file. The default is 0.
+        Index of the chosen file, in the order of the file names. The
+        default is 0.
 
     Returns
     -------
-    Tuple[np.ndarray, list]
-        Tuple containing the sensor population array and the list of
-        absolute timestamps.
+    numpy.ndarray
+        Valid timestamps of every pixel in every cycle, shape
+        (256, cycles).
     """
-    os.chdir(path)
-
-    files_all = glob.glob("*.dat*")
-    # files_all.sort(key=lambda x: os.path.getctime(x))
-    files_all.sort(key=os.path.getmtime)
-
-    if firmware_version == "2212s":
-        pix_coor = np.arange(256).reshape(4, 64).T
-    elif firmware_version == "2212b":
-        pix_coor = np.arange(256).reshape(64, 4)
-    else:
-        raise ValueError("Firmware version is not recognized.")
-
-    if app_mask is True:
-        mask = utils.apply_mask(daughterboard_number, motherboard_number)
-
+    path = os.path.abspath(path)
+    files_all = utils.data_files(path)
+    if not files_all:
+        raise FileNotFoundError(f"No '.dat' files found in {path}")
+    pix_coor = _pixel_coordinates(firmware_version)
     file = files_all[chosen_file]
 
-    if not absolute_timestamps:
-        data = f_up.unpack_binary_data(
-            file,
-            daughterboard_number,
-            motherboard_number,
-            firmware_version,
-            timestamps,
-            include_offset,
-            apply_calibration,
-        )
-        sensor_population = np.zeros((256, int(len(data[0]) / (timestamps))))
-    else:
-        data, _ = f_up.unpack_binary_data_with_absolute_timestamps(
-            file,
-            daughterboard_number,
-            motherboard_number,
-            firmware_version,
-            timestamps,
-            include_offset,
-            apply_calibration,
-        )
-        sensor_population = np.zeros(
-            (256, int(len(data[0]) / (timestamps + 1)))
-        )
-
-    cycle_ends = np.where(data[0].T[1] == -2)[0]
-    cycle_ends = np.insert(cycle_ends, 0, 0)
-    indices = np.where(data[0].T[1])[0]
-
-    for j in range(len(cycle_ends) - 1):
-        cycle_indices = indices[
-            (indices >= cycle_ends[j]) & (indices < cycle_ends[j + 1])
-        ]
-        for k in range(256):
-            if k in mask:
-                continue
-            tdc, pix = np.argwhere(pix_coor == k)[0]
-            pix_index = np.where(data[tdc].T[0][cycle_indices] == pix)[0]
-            pix_index_pos = np.where(
-                data[tdc].T[1][cycle_indices][pix_index] > 0
-            )[0]
-
-            sensor_population[k][j] += len(
-                data[tdc].T[1][cycle_indices][pix_index[pix_index_pos]]
-            )
+    data_pixels, data_timestamps = _unpack(
+        file,
+        daughterboard_number,
+        motherboard_number,
+        firmware_version,
+        timestamps,
+        absolute_timestamps,
+    )
+    sensor_population = _population_per_cycle(
+        data_pixels, data_timestamps, pix_coor, timestamps
+    )
 
     if correct_pixel_addressing:
-        fix = np.zeros((256, 2200))
-        fix[:128, :] = sensor_population[128:, :]
-        fix[128:, :] = np.flip(sensor_population[:128, :])
-        sensor_population = fix
-        del fix
-
-    try:
-        os.chdir(os.path.join(path, "results", "data_quality", "senpop_cycle"))
-    except FileNotFoundError:
-        os.makedirs(
-            os.path.join(path, "results", "data_quality", "senpop_cycle")
+        sensor_population = np.concatenate(
+            (sensor_population[128:], np.flip(sensor_population[:128], 0))
         )
-        os.chdir(os.path.join(path, "results", "data_quality", "senpop_cycle"))
+    # The mask is in the corrected numbering for a board on side '23',
+    # so it is applied after the correction
+    if app_mask is True:
+        sensor_population[
+            utils.apply_mask(daughterboard_number, motherboard_number)
+        ] = 0
+
+    folder = utils.results_folder(path, "data_quality", "senpop_cycle")
 
     # If cycles are not manually given, find the starting cycle
     if cycle_range is None:
         # Find the pixel where a peak is
         pix_peak = np.argmax(sensor_population[:, -1])
-        # Find first cycle where height of the peak is above the threshold
-        # which can be set to 15 for signal above 3.5 kHz
-        cycle_start = np.where(sensor_population[pix_peak, :] > threshold)[
-            0
-        ].min()
-        cycle_range = [x for x in range(cycle_start - 3, cycle_start + 3)]
+        # First cycle where the peak is above the threshold, which can
+        # be set to 15 for signal above 3.5 kHz
+        above = np.nonzero(sensor_population[pix_peak, :] > threshold)[0]
+        if not above.size:
+            raise ValueError(
+                f"No cycle has more than {threshold} timestamps in pixel "
+                f"{pix_peak}; lower 'threshold' or give 'cycle_range'."
+            )
+        cycle_start = int(above.min())
+        cycle_range = [
+            x
+            for x in range(cycle_start - 3, cycle_start + 3)
+            if 0 <= x < sensor_population.shape[1]
+        ]
 
-    for _, cycle in enumerate(cycle_range):
+    stem = os.path.splitext(os.path.basename(file))[0]
+    for cycle in cycle_range:
         fig = plt.figure()
         plt.plot(sensor_population[:, cycle], "-.")
         plt.xlabel("Pixel index (-)")
         plt.ylabel("Sensor population (-)")
         plt.title(f"Cycle {cycle}")
         plt.tight_layout()
+        fig.savefig(os.path.join(folder, f"{stem}_cycle_{cycle}.png"))
+        plt.close(fig)
 
-        # Save the figure
-        fig.savefig(f"{os.path.splitext(file)[0]}_cycle_{cycle}.png")
-
-        # Close all the figures to free up resources
-        plt.close("all")
+    return sensor_population
 
 
 def pixel_population_by_cycle(
@@ -247,6 +260,11 @@ def pixel_population_by_cycle(
 ):
     """
     Collect and plot pixel population data by acquisition cycle.
+
+    Counts the valid timestamps of one pixel in every acquisition cycle
+    of every data file, and plots them with their moving average over
+    100 cycles. The plot is saved in 'results/data_quality/pixpop_cycle'
+    under 'path' and closed.
 
     Parameters
     ----------
@@ -265,98 +283,48 @@ def pixel_population_by_cycle(
         Number of timestamps per acquisition cycle per pixel. The default
         is 512.
     include_offset : bool, optional
-        Switch for applying offset calibration. The default is True.
+        Not used: counting photons needs no calibration. Kept so that
+        existing calls keep working. The default is False.
     apply_calibration : bool, optional
-        Switch for applying TDC and offset calibration. If set to 'True'
-        while include_offset is set to 'False', only the TDC calibration is
-        applied. The default is True.
+        Not used, as 'include_offset'. The default is True.
     absolute_timestamps : bool, optional
         Indicator for data with absolute timestamps. The default is
         False.
     color : str, optional
-        Color for the plot. The default is "rebeccapurple".
+        Color for the plot. The default is None, the colour cycle's.
 
     Returns
     -------
-    None
+    numpy.ndarray
+        Valid timestamps of the pixel in every cycle of the run.
     """
-    os.chdir(path)
-
-    files_all = glob.glob("*.dat*")
-    # files_all.sort(key=lambda x: os.path.getmtime(x))
-    files_all.sort(key=os.path.getmtime)
-
-    # Define matrix of pixel coordinates, where rows are numbers of TDCs
-    # and columns are the pixels that connected to these TDCs
-    if firmware_version == "2212s":
-        pix_coor = np.arange(256).reshape(4, 64).T
-    elif firmware_version == "2212b":
-        pix_coor = np.arange(256).reshape(64, 4)
-    else:
-        print("\nFirmware version is not recognized.")
-        sys.exit()
+    path = os.path.abspath(path)
+    files_all = utils.data_files(path)
+    if not files_all:
+        raise FileNotFoundError(f"No '.dat' files found in {path}")
+    pix_coor = _pixel_coordinates(firmware_version)
+    tdc, pix_c = np.argwhere(pix_coor == pix_to_plot)[0]
 
     pixel_pop = []
-
-    for i in tqdm(range(len(files_all)), desc="Collecting data"):
-        # First board, unpack data
-        file = files_all[i]
-
-        if not absolute_timestamps:
-            data = f_up.unpack_binary_data(
-                file,
-                daughterboard_number,
-                motherboard_number,
-                firmware_version,
-                timestamps,
-                include_offset,
-                apply_calibration,
-            )
-        else:
-            data, _ = f_up.unpack_binary_data_with_absolute_timestamps(
-                file,
-                daughterboard_number,
-                motherboard_number,
-                firmware_version,
-                timestamps,
-                include_offset,
-                apply_calibration,
-            )
-
-        tdc, pix_c = np.argwhere(pix_coor == pix_to_plot)[0]
-        pix = np.where(data[tdc].T[0] == pix_c)[0]
-
-        column_data = data[:].T[1]
-
-        cycle_ends = np.insert(np.where(data[tdc].T[1] == -2)[0], 0, 0)
-
-        for i in range(len(cycle_ends) - 1):
-            cycle_indices = pix[
-                (pix >= cycle_ends[i]) & (pix < cycle_ends[i + 1])
-            ]
-            pixel_pop.append(
-                len(column_data[cycle_indices][column_data[cycle_indices] > 0])
-            )
-
-    # Moving average of number of timestamps per 100 cycles
-    moving_average = np.convolve(
-        np.array(pixel_pop), np.ones(100) / 100, mode="valid"
-    )
-
-    # Plot moving average
-    offset = (
-        100 - 1
-    ) // 2  # Offset for aligning moving average with original data
-
-    try:
-        os.chdir(os.path.join(path, "results", "data_quality", "pixpop_cycle"))
-    except FileNotFoundError:
-        os.makedirs(
-            os.path.join(path, "results", "data_quality", "pixpop_cycle")
+    for file in tqdm(files_all, desc="Collecting data"):
+        data_pixels, data_timestamps = _unpack(
+            file,
+            daughterboard_number,
+            motherboard_number,
+            firmware_version,
+            timestamps,
+            absolute_timestamps,
         )
-        os.chdir(os.path.join(path, "results", "data_quality", "pixpop_cycle"))
+        hits = (data_pixels[tdc] == pix_c) & (data_timestamps[tdc] >= 0)
+        pixel_pop.append(hits.reshape(-1, timestamps).sum(axis=1))
+    pixel_pop = np.concatenate(pixel_pop)
 
-    plt.figure()
+    # Moving average of number of timestamps per 100 cycles, aligned
+    # with the cycles it averages
+    moving_average = np.convolve(pixel_pop, np.ones(100) / 100, mode="valid")
+    offset = (100 - 1) // 2
+
+    fig = plt.figure()
     plt.plot(pixel_pop, "-.", color=color, label="Pixel population")
     plt.plot(
         range(offset, len(moving_average) + offset),
@@ -368,12 +336,12 @@ def pixel_population_by_cycle(
     plt.legend()
     plt.title(f"Pixel {pix_to_plot}")
 
-    plot_name = (
-        os.path.splitext(files_all[0])[0]
-        + "-"
-        + os.path.splitext(files_all[-1])[0]
+    folder = utils.results_folder(path, "data_quality", "pixpop_cycle")
+    fig.savefig(
+        os.path.join(folder, f"{utils.output_name(path)}_{pix_to_plot}.png")
     )
-    plt.savefig(f"{plot_name}_{pix_to_plot}.png")
+    plt.close(fig)
+    return pixel_pop
 
 
 def get_time_ratios(
@@ -384,83 +352,86 @@ def get_time_ratios(
     timestamps: int,
     include_offset: bool = False,
     apply_calibration: bool = True,
+    absolute_timestamps: bool = False,
 ):
     """Calculate the ratio of data-collection time to file-saving time.
 
-    Compares the time of actual data collection with the time it takes to
-    create and save the files.
+    Compares the time of actual data collection - the cycles in a file
+    times the length of one cycle - with the time between the writing
+    of that file and the next one.
 
     Parameters
     ----------
-    Path : str
-        Path to the binary data file.
+    path : str
+        Path to the folder with the data files.
     daughterboard_number : str
         LinoSPAD2 daughterboard number.
     motherboard_number : str
         LinoSPAD2 motherboard (FPGA) number, including the "#".
     firmware_version : str
         LinoSPAD2 firmware version. Either '2212s' (skip) or '2212b' (block).
-    timestamps : int, optional
+    timestamps : int
         Number of timestamps per cycle per TDC per acquisition cycle.
     include_offset : bool, optional
-        Switch for applying offset calibration. The default is True.
+        Not used: the ratio needs no calibration. Kept so that existing
+        calls keep working. The default is False.
     apply_calibration : bool, optional
-        Switch for applying TDC and offset calibration. If set to 'True'
-        while include_offset is set to 'False', only the TDC
-        calibration is applied. The default is True.
+        Not used, as 'include_offset'. The default is True.
+    absolute_timestamps : bool, optional
+        Indicator for data with absolute timestamps. The default is
+        False.
 
+    Returns
+    -------
+    tuple of float
+        The average ratio and its standard error.
     """
-    os.chdir(path)
+    path = os.path.abspath(path)
+    # In the order they were written: the time between two files is what
+    # is measured here
+    files = sorted(utils.data_files(path), key=os.path.getmtime)
+    if len(files) < 2:
+        raise ValueError("At least two data files are needed.")
 
-    files = glob.glob("*.dat*")
-    files.sort(key=os.path.getmtime)
-
-    timestamps_only = []
     number_of_cycles = []
     collecting_times = []
-
     tmsp_maxes = []
 
     for i in range(len(files) - 1):
-        unpacked_data = f_up.unpack_binary_data(
+        _, data_timestamps = _unpack(
             files[i],
             daughterboard_number,
             motherboard_number,
             firmware_version,
             timestamps,
-            include_offset,
-            apply_calibration,
+            absolute_timestamps,
         )
-
-        timestamps_only = unpacked_data.T[1]
-
-        tmsp_maxes.append(np.max(timestamps_only))
-
-        number_of_cycles.append(len(np.where(unpacked_data[0].T[0] == -2)[0]))
-
+        valid = data_timestamps[data_timestamps >= 0]
+        if valid.size:
+            tmsp_maxes.append(np.max(valid) * 2500 / 140)
+        number_of_cycles.append(data_timestamps.shape[1] // timestamps)
         collecting_times.append(
             os.path.getmtime(files[i + 1]) - os.path.getmtime(files[i])
         )
 
+    if not tmsp_maxes:
+        raise ValueError("No data file holds a single photon.")
+    # Length of one cycle, from the latest timestamp seen (s)
     tp_max = max(tmsp_maxes) / 1e12
 
     ratios = [
-        number_of_cycles[i] * tp_max / collecting_times[i]
-        for i in range(len(collecting_times))
+        cycles * tp_max / collecting
+        for cycles, collecting in zip(number_of_cycles, collecting_times)
+        if collecting > 0
     ]
 
-    ratio_average = np.mean(ratios)
-    error = np.std(ratios) / np.sqrt(len(ratios))
+    ratio_average = float(np.mean(ratios))
+    error = float(np.std(ratios) / np.sqrt(len(ratios)))
 
-    # Per-cycle dead time, kept for inspection.
-    intercycle_time = [  # noqa: F841
-        collecting_times[i] - number_of_cycles[i] * tp_max
-        for i in range(len(collecting_times))
-    ]
-
-    print("Number of cycles:", number_of_cycles[1])
+    print("Number of cycles:", number_of_cycles[0])
     print("Ratio average: ", ratio_average)
     print("Ratio error: ", error)
+    return ratio_average, error
 
 
 def save_file_times(path):
@@ -569,224 +540,45 @@ def _extend_spread_range(spread_bins, spread_counts, extension: int):
     return extended_array, extended_counts
 
 
-def sigma_of_count_spread_to_average(
-    path: str,
-    pixels: list,
-    range_left: float = 20e3,
-    range_right: float = 40e3,
-    step: int = 10,
-    bins_sigma: int = 20,
-    extend: int = 0,
-):
-    """Plot and fit background spread from the feather file.
+def _background_spread(data_cut, folder, name, step, bins_sigma, extend):
+    """Plot the background histogram and fit the spread of its counts.
 
-    Collect timestamp differences for the requested pixels from the
-    given feather file, plot histogram of the background signal,
-    plot a jointplot of the background with the spread of the
-    background, fit the spread and calculate the ratio of the sigma of
-    that spread to average background signal.
+    Saves three figures in 'folder', named after 'name', and closes
+    them.
 
-    Parameters
-    ----------
-    path : str
-        Path to the data files.
-    ft_file : str
-        Feather file with timestamp differences.
-    pixels : list
-        Pixels which should be used for analysis.
-    range_left : int, optional
-        Lower limit for timestamp differences, lower values are not used.
-        The default is 20e3.
-    range_right : int, optional
-        Upper limit for timestamp differences, higher values are not used.
-        The default is 40e3.
-    step : int, optional
-        Multiplier of the average LinoSPAD2 TDC width of 17.857 ps that
-        is used for histograms. The default is 10.
-    bins_sigma : int, optional
-        Number of bins used for plotting the histogram of the background
-        spread. The default 20.
-    extend: int, optional
-        Number of elements to add to the background spread histogram
-        for a better fit. The default is 0, when no elements are added.
+    Returns
+    -------
+    tuple
+        The fit parameters of the spread and their covariance.
     """
-    os.chdir(path)
-
-    ft_file = glob.glob("*.feather")[0]
-
-    ft_file_name = ft_file.split(".")[0]
-
-    data = ft.read_feather(ft_file)
-
-    data_cut = data[f"{pixels[0]},{pixels[1]}"]
-
-    # Cut the data from the background only; without the offset
-    # calibration, the delta t peak rarely goes outside the 10 ns mark
-    data_cut = data_cut[(data_cut > range_left) & (data_cut < range_right)]
+    data_cut = np.asarray(data_cut, dtype=float)
+    data_cut = data_cut[np.isfinite(data_cut)]
+    if data_cut.size < 2:
+        raise ValueError("Not enough timestamp differences in the range.")
 
     # Bins in units of 17.857 ps of the average LinoSPAD2 TDC bin width
-    bins = np.arange(
-        np.min(data_cut), np.max(data_cut), 2.5 / 140 * 1e3 * step
-    )
-
+    width = 2.5 / 140 * 1e3 * step
+    bins = np.arange(np.min(data_cut), np.max(data_cut), width)
     counts, bin_edges = np.histogram(data_cut, bins=bins)
-
-    bin_centers = (bin_edges - 2.5 / 140 * 1e3 * step / 2)[1:]
-
-    try:
-        os.chdir("results/bckg_spread")
-    except Exception:
-        os.makedirs("results/bckg_spread")
-        os.chdir("results/bckg_spread")
+    bin_centers = (bin_edges - width / 2)[1:]
 
     # Background histogram
-    plt.figure()
+    fig = plt.figure()
     plt.step(bin_centers, counts, color="tomato")
     plt.title(f"Histogram of delta ts\nBin size is {bins[1] - bins[0]:.2f} ps")
     plt.xlabel(r"$\Delta$t (ps)")
     plt.ylabel("# of coincidences (-)")
-    plt.savefig(f"{ft_file_name}_bckg_hist.png")
+    fig.savefig(os.path.join(folder, f"{name}_bckg_hist.png"))
+    plt.close(fig)
 
     # Seaborn join histograms of background including the spread
-    sns.jointplot(
+    grid = sns.jointplot(
         x=bin_centers, y=counts, height=10, marginal_kws=dict(bins=bins_sigma)
     )
-    plt.title("Histogram of delta ts with histograms of spread")
-    plt.xlabel(r"$\Delta$t (ps)")
-    plt.ylabel("# of coincidences (-)")
-    plt.savefig(f"{ft_file_name}_bckg_hist_joint.png")
-
-    # Histogram of the spread plus Gaussian fit
-    counts_spread, bin_edges_spread = np.histogram(counts, bins=bins_sigma)
-    bin_centers_spread = (
-        bin_edges_spread - (bin_edges_spread[1] - bin_edges_spread[0]) / 2
-    )[1:]
-
-    if extend > 0:
-        bin_centers_spread, counts_spread = _extend_spread_range(
-            bin_centers_spread, counts_spread, extend
-        )
-
-    pars, covs = utils.fit_gaussian(bin_centers_spread, counts_spread)
-
-    fig, ax = plt.subplots()
-    ax.step(
-        bin_centers_spread,
-        counts_spread,
-        label="Spread of counts",
-        color="darkorchid",
-    )
-    ax.plot(
-        bin_centers_spread,
-        utils.gaussian(bin_centers_spread, *pars),
-        label="Fit",
-        color="#cc8c32",
-    )
-    ax.set_title(
-        f"Ratio of spread to average: {pars[2] / np.mean(counts) * 100:.1f} %"
-    )
-    ax.set_xlabel("Spread (-)")
-    ax.set_ylabel("Counts (-)")
-    ax.text(
-        0.07,
-        0.9,
-        f"\u03c3={pars[2]:.2f}\u00b1{np.sqrt(covs[2,2]):.2f}",
-        transform=ax.transAxes,
-        fontsize="small",
-        bbox=dict(
-            facecolor="white", edgecolor="black", boxstyle="round,pad=0.5"
-        ),
-    )
-    plt.savefig(f"{ft_file_name}_bckg_spread_hist_.png")
-
-
-def sigma_of_count_spread_to_average_from_ft_file(
-    path: str,
-    ft_file: str,
-    pixel_pair: list,
-    range_left: float = 20e3,
-    range_right: float = 40e3,
-    step: int = 10,
-    bins_sigma: int = 20,
-    extend: int = 0,
-):
-    """Plot and fit background spread from the feather file.
-
-    Collect timestamp differences for the requested pixels from the
-    given feather file, plot histogram of the background signal,
-    plot a jointplot of the background with the spread of the
-    background, fit the spread and calculate the ratio of the sigma of
-    that spread to average background signal. Only the feather file
-    is required without the raw data and the feather file is chosen
-    directly.
-
-    Parameters
-    ----------
-    path : str
-        Path to where the feather file is.
-    ft_file : str
-        Feather file with timestamp differences.
-    pixel_pair : list
-        Two pixels which should be used for analysis.
-    range_left : int, optional
-        Lower limit for timestamp differences, lower values are not used.
-        The default is 20e3.
-    range_right : int, optional
-        Upper limit for timestamp differences, higher values are not used.
-        The default is 40e3.
-    step : int, optional
-        Multiplier of the average LinoSPAD2 TDC width of 17.857 ps that
-        is used for histograms. The default is 10.
-    bins_sigma : int, optional
-        Number of bins used for plotting the histogram of the background
-        spread. The default 20.
-    extend: int, optional
-        Number of elements to add to the background spread histogram
-        for a better fit. The default is 0, when no elements are added.
-    """
-    ft_file_name = ft_file.split(".")[0]
-
-    os.chdir(path)
-
-    data = ft.read_feather(ft_file)
-
-    data_cut = data[f"{pixel_pair[0]},{pixel_pair[1]}"]
-
-    # Cut the data from the background only; without the offset
-    # calibration, the delta t peak rarely goes outside the 10 ns mark
-    data_cut = data_cut[(data_cut > range_left) & (data_cut < range_right)]
-
-    # Bins in units of 17.857 ps of the average LinoSPAD2 TDC bin width
-    bins = np.arange(
-        np.min(data_cut), np.max(data_cut), 2.5 / 140 * 1e3 * step
-    )
-
-    counts, bin_edges = np.histogram(data_cut, bins=bins)
-
-    bin_centers = (bin_edges - 2.5 / 140 * 1e3 * step / 2)[1:]
-
-    try:
-        os.chdir("results/bckg_spread")
-    except FileNotFoundError:
-        os.makedirs("results/bckg_spread")
-        os.chdir("results/bckg_spread")
-
-    # Background histogram
-    plt.figure()
-    plt.step(bin_centers, counts, color="tomato")
-    plt.title(f"Histogram of delta ts\nBin size is {bins[1] - bins[0]:.2f} ps")
-    plt.xlabel(r"$\Delta$t (ps)")
-    plt.ylabel("# of coincidences (-)")
-    plt.savefig(f"{ft_file_name}_bckg_hist.png")
-
-    # Seaborn join histograms of background including the spread
-    sns.jointplot(
-        x=bin_centers, y=counts, height=10, marginal_kws=dict(bins=bins_sigma)
-    )
-    plt.title("Histogram of delta ts with histograms of spread")
-    plt.xlabel(r"$\Delta$t (ps)")
-    plt.ylabel("# of coincidences (-)")
-    plt.savefig(f"{ft_file_name}_bckg_hist_joint.png")
+    grid.figure.suptitle("Histogram of delta ts with histograms of spread")
+    grid.set_axis_labels(r"$\Delta$t (ps)", "# of coincidences (-)")
+    grid.figure.savefig(os.path.join(folder, f"{name}_bckg_hist_joint.png"))
+    plt.close(grid.figure)
 
     # Histogram of the spread plus Gaussian fit
     counts_spread, bin_edges_spread = np.histogram(counts, bins=bins_sigma)
@@ -822,13 +614,152 @@ def sigma_of_count_spread_to_average_from_ft_file(
     ax.set_xlabel("Spread (-)")
     ax.set_ylabel("Counts (-)")
     ax.text(
-        0.59,
+        0.07,
         0.9,
-        f"\u03c3={pars[2]:.2f}\u00b1{np.sqrt(covs[2,2]):.2f}",
+        f"σ={pars[2]:.2f}±{np.sqrt(covs[2, 2]):.2f}",
         transform=ax.transAxes,
         fontsize="small",
         bbox=dict(
             facecolor="white", edgecolor="black", boxstyle="round,pad=0.5"
         ),
     )
-    plt.savefig(f"{ft_file_name}_bckg_spread_hist_.png")
+    fig.savefig(os.path.join(folder, f"{name}_bckg_spread_hist_.png"))
+    plt.close(fig)
+    return pars, covs
+
+
+def sigma_of_count_spread_to_average(
+    path: str,
+    pixels: list,
+    range_left: float = 20e3,
+    range_right: float = 40e3,
+    step: int = 10,
+    bins_sigma: int = 20,
+    extend: int = 0,
+):
+    """Plot and fit background spread from the feather file.
+
+    Collect timestamp differences for the requested pixels from the
+    '.feather' file of the data in 'path', plot histogram of the
+    background signal, plot a jointplot of the background with the
+    spread of the background, fit the spread and calculate the ratio of
+    the sigma of that spread to average background signal. The plots
+    are saved in 'results/bckg_spread' under 'path' and closed.
+
+    Parameters
+    ----------
+    path : str
+        Path to the data files. The '.feather' file is the one the
+        'delta_t' functions saved for them in 'delta_ts_data'; if there
+        is none, the first '.feather' file in 'path' itself is used.
+    pixels : list
+        Pixels which should be used for analysis.
+    range_left : int, optional
+        Lower limit for timestamp differences, lower values are not used.
+        The default is 20e3.
+    range_right : int, optional
+        Upper limit for timestamp differences, higher values are not used.
+        The default is 40e3.
+    step : int, optional
+        Multiplier of the average LinoSPAD2 TDC width of 17.857 ps that
+        is used for histograms. The default is 10.
+    bins_sigma : int, optional
+        Number of bins used for plotting the histogram of the background
+        spread. The default 20.
+    extend: int, optional
+        Number of elements to add to the background spread histogram
+        for a better fit. The default is 0, when no elements are added.
+
+    Returns
+    -------
+    tuple
+        The fit parameters of the spread and their covariance.
+    """
+    path = os.path.abspath(path)
+    try:
+        ft_file = utils.find_feather_file(path)
+    except FileNotFoundError:
+        found = sorted(
+            glob.glob(os.path.join(utils.glob_escape(path), "*.feather"))
+        )
+        if not found:
+            raise
+        ft_file = found[0]
+    return sigma_of_count_spread_to_average_from_ft_file(
+        path,
+        ft_file,
+        pixels,
+        range_left=range_left,
+        range_right=range_right,
+        step=step,
+        bins_sigma=bins_sigma,
+        extend=extend,
+    )
+
+
+def sigma_of_count_spread_to_average_from_ft_file(
+    path: str,
+    ft_file: str,
+    pixel_pair: list,
+    range_left: float = 20e3,
+    range_right: float = 40e3,
+    step: int = 10,
+    bins_sigma: int = 20,
+    extend: int = 0,
+):
+    """Plot and fit background spread from the feather file.
+
+    Collect timestamp differences for the requested pixels from the
+    given feather file, plot histogram of the background signal,
+    plot a jointplot of the background with the spread of the
+    background, fit the spread and calculate the ratio of the sigma of
+    that spread to average background signal. Only the feather file
+    is required without the raw data and the feather file is chosen
+    directly. The plots are saved in 'results/bckg_spread' under 'path'
+    and closed.
+
+    Parameters
+    ----------
+    path : str
+        Path to where the feather file is.
+    ft_file : str
+        Feather file with timestamp differences; a relative name is
+        looked for in the current folder, then in 'path'.
+    pixel_pair : list
+        Two pixels which should be used for analysis.
+    range_left : int, optional
+        Lower limit for timestamp differences, lower values are not used.
+        The default is 20e3.
+    range_right : int, optional
+        Upper limit for timestamp differences, higher values are not used.
+        The default is 40e3.
+    step : int, optional
+        Multiplier of the average LinoSPAD2 TDC width of 17.857 ps that
+        is used for histograms. The default is 10.
+    bins_sigma : int, optional
+        Number of bins used for plotting the histogram of the background
+        spread. The default 20.
+    extend: int, optional
+        Number of elements to add to the background spread histogram
+        for a better fit. The default is 0, when no elements are added.
+
+    Returns
+    -------
+    tuple
+        The fit parameters of the spread and their covariance.
+    """
+    path = os.path.abspath(path)
+    ft_file = utils.find_feather_file(path, ft_file)
+    name = os.path.splitext(os.path.basename(ft_file))[0]
+
+    column = f"{pixel_pair[0]},{pixel_pair[1]}"
+    data_cut = ft.read_feather(ft_file, columns=[column])[column]
+
+    # Cut the data from the background only; without the offset
+    # calibration, the delta t peak rarely goes outside the 10 ns mark
+    data_cut = data_cut[(data_cut > range_left) & (data_cut < range_right)]
+
+    folder = utils.results_folder(path, "bckg_spread")
+    return _background_spread(
+        data_cut, folder, name, step, bins_sigma, extend
+    )
