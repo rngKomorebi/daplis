@@ -349,6 +349,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   contrast now include the fitted slope (the contrast is taken against the
   background under the peak), and the background noise in the SNR is taken in
   bins as wide as the signal's rather than in 200 bins of the background range.
+- `fit_with_gaussian_lmfit` and `_with_stats` could miss the peak entirely.
+  By default they picked the bin width by Scott's rule over the whole window,
+  which the flat background dominates (464 ps for a 60 ps peak), and started
+  from lmfit's own guess, whose width falls back to ~1.5 ns when the peak is
+  only one or two bins wide. On a real pair this put the centre on a
+  background bump 2.2 ns from the peak, with no uncertainties. They now
+  default to `multiplier=1` (17.857 ps), like the other fit functions, and
+  start from the same guess as `fit_with_gaussian`
+  (`utils.initial_gaussian_guess`), so every bin width converges. A coarse
+  width is still available through `multiplier`.
 - `delta_t.unpickle_plot` no longer fails on a figure without axes;
   `utils.unpickle_plot` finds the figures the functions save (`.pkl` and
   `.pickle`, all of them) and returns them.

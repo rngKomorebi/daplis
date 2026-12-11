@@ -179,6 +179,37 @@ def gaussian(x, amp, mu, sigma, bkg):
     return amp * np.exp(-((x - mu) ** 2) / (2 * sigma**2)) + bkg
 
 
+def initial_gaussian_guess(x, y):
+    """Guess the starting values of a Gaussian-plus-constant fit.
+
+    The peak position comes from the histogram smoothed over five bins:
+    the single highest bin of a low-count histogram is as often a noise
+    spike as the peak. The width starts at most at 150 ps, because the
+    spread of the bin positions says little about the peak.
+
+    Parameters
+    ----------
+    x : array-like
+        Bin centres.
+    y : array-like
+        Counts in the bins.
+
+    Returns
+    -------
+    tuple of float
+        (amplitude, centre, sigma, background), with the amplitude as
+        the peak height above the background.
+    """
+    x_array = np.asarray(x, dtype=float)
+    y_array = np.asarray(y, dtype=float)
+    smoothed = np.convolve(y_array, np.ones(5) / 5, mode="same")
+    bkg_guess = np.median(y_array)
+    amp_guess = max(np.max(smoothed) - bkg_guess, np.max(y_array) / 2)
+    mu_guess = x_array[np.argmax(smoothed)]
+    sigma_guess = min(np.std(x_array), 150)
+    return amp_guess, mu_guess, sigma_guess, bkg_guess
+
+
 def fit_gaussian(x, y, p0=None, bounds=None):
     """Fit Gaussian function to data.
 
@@ -189,11 +220,9 @@ def fit_gaussian(x, y, p0=None, bounds=None):
     y : array-like
         The y-axis data.
     p0 : list, optional
-        Initial guess [amp, mu, sigma, bkg]. If None (default), guesses
-        are derived from the data as before: the peak position comes
-        from the single highest bin, which is unreliable for low-count
-        histograms, so callers with better knowledge should pass an
-        explicit seed.
+        Initial guess [amp, mu, sigma, bkg]. If None (default), it comes
+        from 'initial_gaussian_guess'. Callers with better knowledge of
+        the peak position should pass an explicit seed.
     bounds : 2-tuple of array-like, optional
         (lower, upper) parameter bounds passed to curve_fit. If None
         (default), the fit is unbounded, as before.
@@ -211,17 +240,7 @@ def fit_gaussian(x, y, p0=None, bounds=None):
 
     """
     if p0 is None:
-        # Initial guess for the parameters. The peak position comes from
-        # the histogram smoothed over five bins: the single highest bin
-        # of a low-count histogram is as often a noise spike as the peak
-        y_array = np.asarray(y, dtype=float)
-        smoothed = np.convolve(y_array, np.ones(5) / 5, mode="same")
-        bkg_guess = np.median(y_array)
-        amp_guess = max(np.max(smoothed) - bkg_guess, np.max(y_array) / 2)
-        mu_guess = x[np.argmax(smoothed)]
-        # As std sometimes gives nonsense, 150 ps is added as balancing
-        sigma_guess = min(np.std(x), 150)
-        p0 = [amp_guess, mu_guess, sigma_guess, bkg_guess]
+        p0 = list(initial_gaussian_guess(x, y))
 
     # Perform the curve fitting
     if bounds is None:

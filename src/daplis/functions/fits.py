@@ -102,6 +102,29 @@ def _background_at_centre(params):
     return value, error
 
 
+def _lmfit_initial_params(model, bin_centers, counts):
+    """Return starting values for the Gaussian + linear lmfit model.
+
+    They come from the same guess as 'fit_with_gaussian'. lmfit's own
+    guess takes the width from the bins above half the maximum; when
+    the peak is only one or two bins wide it falls back to a sixth of
+    the window (~1.5 ns for +-5 ns), and the fit can settle on a
+    background bump instead of the peak.
+    """
+    amp, mu, sigma, bkg = utils.initial_gaussian_guess(bin_centers, counts)
+    params = model.make_params(
+        # lmfit's amplitude is the area under the peak, not its height
+        amplitude=amp * sigma * np.sqrt(2 * np.pi),
+        center=mu,
+        sigma=sigma,
+        slope=0.0,
+        intercept=bkg,
+    )
+    params["amplitude"].min = 0
+    params["height"].min = 0
+    return params
+
+
 def _warn_if_no_peak(par, bin_width, window_width, normalize):
     """Print a warning when a fit did not find a real coincidence peak.
 
@@ -1701,7 +1724,7 @@ def fit_with_gaussian_lmfit(
     ft_file: str = None,
     range_left: float = -5e3,
     range_right: float = 5e3,
-    multiplier: int = None,
+    multiplier: int = 1,
     normalize: bool = False,
     return_fit_params: bool = False,
     interpolate_fit: bool = True,
@@ -1823,17 +1846,6 @@ def fit_with_gaussian_lmfit(
                 & (data_to_plot < range_right + 10e3)
             ].dropna()
 
-            # Calculate histogram
-            # Scott's rule for the number of bins
-
-            if multiplier is None:
-                number_of_bins = (
-                    3.5
-                    * np.std(data_signal.values)
-                    / len(data_signal.values) ** (1 / 3)
-                )
-                multiplier = int(number_of_bins / (2500 / 140))
-
             try:
                 bins = np.arange(
                     np.min(data_signal),
@@ -1863,20 +1875,8 @@ def fit_with_gaussian_lmfit(
 
             # Composite fit: Gaussian for the peak + linear for bckg of random
             # coincidences
-            model_peak = GaussianModel()
-            model_bckg = LinearModel()
-
-            # Guess the initial values of parameters
-            params_peak = model_peak.guess(counts, x=bin_centers)
-            params_bckg = model_bckg.guess(counts, x=bin_centers)
-            params = params_peak + params_bckg
-
-            params["amplitude"].min = 0
-            params["height"].min = 0
-            # params["height"].max = 1
-
-            # Combine the models
-            model = model_peak + model_bckg
+            model = GaussianModel() + LinearModel()
+            params = _lmfit_initial_params(model, bin_centers, counts)
 
             # Do the fitting
             # Use Poissonian weights (1/sqrt(N)) so that chi2red is meaningful
@@ -2096,7 +2096,7 @@ def fit_with_gaussian_lmfit_with_stats(
     ft_file: str = None,
     range_left: float = -5e3,
     range_right: float = 5e3,
-    multiplier: int = None,
+    multiplier: int = 1,
     normalize: bool = False,
     return_fit_params: bool = False,
     interpolate_fit: bool = True,
@@ -2148,7 +2148,7 @@ def fit_with_gaussian_lmfit_with_stats(
     multiplier : int, optional
         Bins of delta t histogram should be in units of 17.857 (average
         LinoSPAD2 TDC bin width), this parameter helps with changing the
-        bin size while maintaining that rule. Default is None (auto).
+        bin size while maintaining that rule. Default is 1.
     normalize : bool, optional
         Switch for normalizing the plot to median. The default is False.
     return_fit_params : bool, optional
@@ -2211,14 +2211,6 @@ def fit_with_gaussian_lmfit_with_stats(
                 & (data_to_plot < range_right + 10e3)
             ].dropna()
 
-            if multiplier is None:
-                number_of_bins = (
-                    3.5
-                    * np.std(data_signal.values)
-                    / len(data_signal.values) ** (1 / 3)
-                )
-                multiplier = int(number_of_bins / (2500 / 140))
-
             try:
                 bins = np.arange(
                     np.min(data_signal),
@@ -2247,16 +2239,10 @@ def fit_with_gaussian_lmfit_with_stats(
             poisson_weights = 1 / np.sqrt(np.maximum(counts, 1))
 
             # --- 1. Gaussian + linear model ---
-            model_peak = GaussianModel()
-            model_bckg_fit = LinearModel()
-            params_peak = model_peak.guess(counts, x=bin_centers)
-            params_bckg_fit = model_bckg_fit.guess(counts, x=bin_centers)
-            params = params_peak + params_bckg_fit
-            params["amplitude"].min = 0
-            params["height"].min = 0
+            model = GaussianModel() + LinearModel()
+            params = _lmfit_initial_params(model, bin_centers, counts)
             params.add("bin_width", value=2500 / 140 * multiplier, vary=False)
             params.add("population", expr="amplitude / bin_width")
-            model = model_peak + model_bckg_fit
             result = model.fit(
                 counts,
                 params,
