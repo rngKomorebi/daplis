@@ -46,10 +46,33 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
         cache: pip
-    # Installed rather than run off the source tree, so the tests exercise
-    # what actually ships - including the packaged masks and calibration
-    # data, and the version metadata 'daplis.__version__' reads.
+    # An editable install reads the masks and calibration data straight
+    # from the source tree; the 'wheel' job below checks what ships.
     - name: Install the package with test extras
       run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+    - name: Run tests
+      run: python -m pytest -q
+
+  wheel:
+    name: pytest against the built wheel
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        # setuptools_scm needs the tags for the version
+        fetch-depth: 0
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+        cache: pip
+    # Built and installed like a user gets it, so the tests run against
+    # what actually ships: a mask or calibration file left out of the
+    # package data fails here, where an editable install would hide it.
+    # 'src' is not on the path, so 'import daplis' finds the wheel.
+    - name: Build and install the wheel
+      run: |
+        python -m pip install --upgrade pip build
+        python -m build --wheel
+        python -m pip install dist/*.whl "pytest>=7"
     - name: Run tests
       run: python -m pytest -q

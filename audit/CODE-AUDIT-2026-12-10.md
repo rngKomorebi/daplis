@@ -252,3 +252,15 @@ board #33, 2026-08-31; full sensor #33 + #21, 2026-08-28). See `audit/baseline-2
 - **A finding the audit missed:** `_alt_clean` split a single acquisition into three
   wherever a data file was written late (up to 44 s on that run), and left those files
   out. This is fixed in `03a3754`.
+- **Another finding the audit missed:** `calibrate_and_save_TDC_data` averaged every
+  `.csv` in the data folder, an earlier result included, and never removed its numbered
+  per-file `.csv` files: the clean-up pattern was split over two lines, so its second
+  half was a separate statement and the pattern had no wildcard. Each run therefore
+  averaged in the files of the run before.
+- **B15 was understated.** On pure Poisson noise the Gaussian-tail peak test fired in
+  43 % of trials at 1 count per bin, 20 % at 2 and 7 % at 5 (the audit measured about
+  10 % at 2 counts per bin over 1,000 bins).
+- **B17 no longer applies.** The code it describes (`_timeline_segments`) was removed
+  with `_alt`. The stretch finder of `_alt_clean` cuts a stretch where the file times
+  move against the counter by more than 120 s, and never across a break in the file
+  numbering, so the case it describes is split there.

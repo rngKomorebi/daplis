@@ -5,3 +5,6 @@ include src/daplis/params/calibration_data/*.npy
 # Test fixtures are tracked for CI but are 40 MB together - they have
 # no place in the sdist people download from PyPI.
 prune tests/test_data
+
+# Old scripts kept in the repository for reference; nothing imports them.
+prune archive

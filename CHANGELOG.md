@@ -17,18 +17,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   - The search tolerance is no longer `min(scan_window, delta_window)` but a
     ladder of its own - 5, 20, 50, 200 and 1000 ns, tightest first, the first
-    rung with a confirmed peak winning - capped at `delta_window` and
-    overridable with `scan_window`. Asking for a wider histogram used to widen
+    rung with a confirmed peak winning - overridable with `scan_window`, and
+    capped at `delta_window` only when `centre_on_peak` is False, since only
+    then does the saved window have to hold the peak where it was found. Asking for a wider histogram used to widen
     the search and let it settle on a noise lag.
 
   - The peak test bins at a fixed width in ps (`peak_bin_ps`, default 100)
     instead of cutting the window into 200 bins, so the bin no longer follows
     the window: 500 ps at +-50 ns but 5 ns at +-500 ns diluted a 200 ps peak by
-    a factor of three in significance. The threshold it must pass now allows
-    for how many bins were searched: each bin is allowed `1e-3 / bins` of the
-    Gaussian tail, so the false-alarm probability of the whole test is 1e-3 at
-    any window. That is 4.3 sigma across 100 bins and 5.3 sigma across 20 000,
-    close to the flat 5 sigma it replaces.
+    a factor of three in significance. The threshold it must pass allows for
+    how many bins were searched and how many candidates the whole search may
+    test, so the false-alarm probability of the search is 1e-3; and it comes
+    from the Poisson tail of the background, not the Gaussian one, which at one
+    to five counts per bin let through ten to forty times as many noise spikes
+    as it should (measured on pure noise: 43 % of searches at 1 count per bin,
+    20 % at 2, 7 % at 5; now none in 2000).
 
   - A candidate offset must also show a peak of *measurable width*.
     `_peak_shape` returns nan for a structure that fills the window instead of
@@ -156,6 +159,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **No function changes the working directory any more**, except the legacy
+  `calculate_and_save_timestamp_differences_full_sensor`. Paths are built
+  absolute, results go to `<path>/results/...` and `<path>/delta_ts_data`
+  whatever the current folder is, and a relative `path` works throughout. Tests
+  that relied on the old side effect look in the data folder instead.
+- The output name of a run (`first-last` file) is made by one helper,
+  `utils.output_name` (`utils.full_sensor_output_name` for two boards), from
+  the data files sorted by name, and the readers find the file with
+  `utils.find_feather_file`. The plot functions used to sort by modification
+  time and could look for a file that was never written.
+- **Figures are closed after they are saved**, in the `delta_t`, `fits`,
+  `sensor_plot`, `compact_share` and `data_quality` functions; the functions
+  that return a figure still return it, and it can be displayed or saved again.
+  `plt.ion()` is no longer switched on by the fits.
+- `collect_and_plot_timestamp_differences` and its full-sensor version save
+  once, after all pairs are drawn (28 pairs took 63 s against 2.3 s), return
+  the figure, report the pairs with no data, and raise `ValueError` when none
+  has. A pair given in reverse order is found under the order it was stored
+  in. Bins are centred on the TDC grid and start at `range_left`. `same_y`
+  works. The full-sensor version takes `ft_file`, `motherboard_numbers` and
+  `pickle_figure`.
+- The unpacking converts the words a block of cycles at a time from a view of
+  the file: identical output, 1.65x faster, and peak memory 3.3x the file
+  instead of 5x.
+- Single-board functions load the calibration once instead of once per file;
+  the unpack-select-calibrate step is one helper shared by the single-board
+  functions, `MpWizard` and `compact_share`.
+- The single-board functions leave a gap of twice `delta_window` between the
+  cycles they lay end to end, so a photon at the end of one cycle is no longer
+  paired with one at the start of the next: the cycles were not recorded back
+  to back. On the NL11 test runs no difference changed: with 4 ms cycles
+  and a 50 ns window such pairs are rare.
+- `calculate_and_save_timestamp_differences_full_sensor_alt_clean` pairs the
+  stretches of the two boards by the time their files were written, not by
+  their position in the list, so one extra stretch on one board no longer
+  shifts every later pairing onto unrelated data.
+- `fit_with_gaussian_all` uses `color_f` for the fitted peaks.
+- CI has a job that builds the wheel, installs it, and runs the tests against
+  it, so a mask or calibration file missing from the package data fails there.
+- `archive/` is pruned from the sdist.
+- About 1,300 lines of commented-out code are removed from `calibrate`,
+  `fits`, `mp_analysis` and `sensor_plot`; git history keeps them.
+- The example notebooks call the current functions and arguments
+  (`calculate_and_save_timestamp_differences`, `fit_with_gaussian_lmfit`,
+  `range_left`/`range_right`, `look_for_peaks`, `peak_threshold`, `y_scale`,
+  `apply_hot_pixel_mask`, and the current names of the pickled figures). Their
+  saved outputs are from the old runs.
+
 - `calc_diff.calculate_differences` and `calculate_differences_1v1` find the
   pairs with a vectorized moving window (`numpy.searchsorted`) instead of a
   Python loop: the same differences in the same order, about 14 times faster
@@ -260,6 +311,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   adding it (latent: no caller passes a correlation).
 
 - Invalid escape sequences in plot labels, a `SyntaxWarning` on Python 3.12+.
+- **`MpWizard` saved nothing and reported success**: it called the old
+  `calculate_differences` signature and the error was caught and printed. It is
+  rebuilt on the single-board pipeline, gives output identical to
+  `calculate_and_save_timestamp_differences` (checked on 100 real files, 4
+  cores), writes the same `.feather` name, applies the mask, uses the firmware's
+  pixel table, the cycle offsets and `delta_window`, raises the first error, and
+  takes `rewrite`.
+- **`compact_share` and `data_quality` crashed at once** on the old unpacker
+  signature and data layout (`-2` cycle markers, 2200 cycles hard-coded). They
+  are ported: `compact_share_feather` gives the same differences as the
+  single-board function and the same population as `sensor_plot`;
+  `sensor_population_by_cycle` returns the per-cycle population (it summed to
+  the file total), `pixel_population_by_cycle` and `get_time_ratios` return
+  their numbers; `sensor_population_by_cycle` no longer fails with
+  `app_mask=False`.
+- `calibrate_and_save_TDC_data` averaged every `.csv` in the folder, an earlier
+  result included, and never removed its numbered files (the pattern was split
+  over two lines, so the second half was a separate statement and the pattern
+  had no wildcard) - so each run averaged in the last. It now averages this
+  run's matrices in memory and writes one file.
+- A file cut short no longer stops a run: the unpacker drops the incomplete
+  last cycle with a warning, which names a wrong `timestamps` as the other
+  possible cause; a file with less than one cycle raises a `ValueError` that
+  says so.
+- `calculate_and_save_timestamp_differences_full_sensor_alt_clean`:
+  - an existing result is kept until the new one is written, instead of being
+    deleted before anything was checked;
+  - pixel numbers are checked first (left 0..255, right 256..511);
+  - a stretch with no photons in the requested pixels is skipped with a
+    message instead of failing the whole run;
+  - the offset search may look past `delta_window` when the differences are
+    centred on the peak; a 30 ns cable delay with a 20 ns window used to fail.
+- `plot_single_pix_hist` binned in ps but plotted TDC codes, so all data fell
+  in the first bins and the time axis was 17.857x off.
+- `fit_with_gaussian_lmfit` and `_with_stats`: the plotted curve and the
+  contrast now include the fitted slope (the contrast is taken against the
+  background under the peak), and the background noise in the SNR is taken in
+  bins as wide as the signal's rather than in 200 bins of the background range.
+- `delta_t.unpickle_plot` no longer fails on a figure without axes;
+  `utils.unpickle_plot` finds the figures the functions save (`.pkl` and
+  `.pickle`, all of them) and returns them.
+- The "peak in 2 ns window" in the full-sensor plot titles counted +-5 bins,
+  about +-90 ps; it now counts the differences within 1 ns of the peak. The
+  two-pixel title showed a wrong right-hand pixel.
+- `correct_pix_address` in `collect_and_plot_timestamp_differences` changed
+  the caller's list in place, so running a cell twice corrected it twice.
+- `utils.combine_feather_files` read the folder it had changed into.
 
 ### Removed
 
@@ -267,6 +365,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   helpers only it used (`_timeline_segments`, `_peak_significance`,
   `_refine_peak_position`). Use
   `calculate_and_save_timestamp_differences_full_sensor_alt_clean`.
+- `docs/daplis.functions.plot_tmsp.rst` and `docs/modules.rst`, stale API
+  pages.
 
 ## [1.5.0] - 2026-08-31
 
