@@ -39,7 +39,6 @@ functions:
 
 from __future__ import annotations
 
-import glob
 import os
 import pickle
 import re
@@ -60,291 +59,6 @@ from scipy import stats
 
 from daplis.functions import utils
 
-# def fit_with_gaussian(
-#     path: str,
-#     pixels: List[int] | List[List[int]],
-#     ft_file: str = None,
-#     range_left: float = -5e3,
-#     range_right: float = 5e3,
-#     multiplier: int = 1,
-#     normalize: bool = False,
-#     color_data: str | None = None,
-#     color_fit: str | None = None,
-#     title_on: bool = True,
-#     correct_pix_address: bool = False,
-#     return_fit_params: bool = False,
-#     pickle_figure: bool = False,
-#     file_offset_abs: str = None,
-# ) -> DataFrame:
-#     """Fit with Gaussian function and plot it.
-
-#     Fits timestamp differences of a pair of pixels with Gaussian
-#     function and plots it next to the histogram of the differences.
-#     Timestamp differences are collected from a '.feather' file if it
-#     exists.
-
-#     Parameters
-#     ----------
-#     path : str
-#         Path to the folder with '.dat' data files or where the
-#         '.feather' file with timestamp differences is located.
-#     pixels : List[int] | List[List[int]]
-#         List of pixel numbers for which the timestamp differences should
-#         be calculated and saved or list of two lists with pixel numbers
-#         for peak vs. peak calculations.
-#     ft_file : str, optional
-#         Name of the '.feather' file to use for plotting. Can be used
-#         when the raw '.dat' data is not available. The default is None.
-#     range_left : float, optional
-#         Left limit for the signal window. The default is -5e3.
-#     range_right : float, optional
-#         Right limit for the signal window. The default is 5e3.
-#     multiplier : int, optional
-#         Bins of delta t histogram should be in units of 17.857 (average
-#         LinoSPAD2 TDC bin width), this parameter helps with changing the
-#         bin size while maintaining that rule. Default is 1.
-#     normalize : bool, optional
-#         Switch for normalizing the plot to median. The default is False.
-#     color_data : str, optional
-#         For changing the color of the data. The default is "rebeccapurple".
-#     color_fit : str, optional
-#         For changing the color of the fit. The default is "darkorange".
-#     title_on : bool, optional
-#         Switch for turning on/off the title of the plot, the title
-#         shows the pixels for which the fit is done. The default is True.
-#     correct_pix_address : bool, optional
-#         Correct pixel address for the FPGA board on side 23. The
-#         default is False.
-#     return_fit_params : bool, optional
-#         Switch for returning the fit parameters for further analysis.
-#         The default is False.
-#     pickle_figure : bool, optional
-#         Switch for pickling the plot. Can be used to extract the plot
-#         data. The default is False.
-#     file_offset_abs : str, optional
-#         Absolute path to the '.npy' file with the offset calibration
-#         for the particular board. The default is None.
-
-
-#     Raises
-#     ------
-#     FileNotFoundError
-#         Raised if no '.dat' data files are found.
-#     FileNotFoundError
-#         Raised if no '.feather' file with timestamp differences is found.
-#     ValueError
-#         Raised if no data for the requested pair of pixels is found
-#         in the '.feather' file.
-
-#     Returns
-#     -------
-#     DataFrame.
-#         A dataframe with fit parameters and their standard errors.
-#         Returned only if the "return_fit_params" is set to True.
-
-#     """
-#     plt.ion()
-
-#     os.chdir(path)
-
-#     # Correct pixel addressing for motherboard on side '23'
-#     if correct_pix_address:
-#         pixels = utils.correct_pixels_address(pixels)
-
-#     # Handle the input pixel list
-#     pixels_left, pixels_right = utils.pixel_list_transform(pixels)
-
-#     # If name of the '.feather' file is not provided, get it based on
-#     # the '.dat' files in the folder
-#     if ft_file is not None:
-#         file_name = os.path.basename(ft_file).split(".")[0]
-#         feather_file_name = ft_file
-#     else:
-#         files = sorted(glob.glob("*.dat*"))
-#         file_name = files[0][:-4] + "-" + files[-1][:-4]
-
-#         try:
-#             os.chdir("delta_ts_data")
-#         except FileNotFoundError:
-#             raise ("\nFile with data not found")
-
-#         feather_file_name = glob.glob(f"*{file_name}.feather*")[0]
-
-#     if not feather_file_name:
-#         raise FileNotFoundError("\nFile with data not found")
-
-#     if return_fit_params:
-#         fit_params = {}
-
-#     data = ft.read_feather(f"{feather_file_name}")
-
-#     for pix_left in pixels_left:
-#         for pix_right in pixels_right:
-#             try:
-#                 data_to_plot = data[f"{pix_left},{pix_right}"].dropna()
-#             except (ValueError, KeyError):
-#                 print(f"No data for {pix_left},{pix_right}")
-#                 continue
-#             # Check if there any finite values
-#             if not np.any(~np.isnan(data_to_plot)):
-#                 print(f"No data for {pixels_left},{pixels_right}")
-#                 continue
-
-#             data_to_plot = data_to_plot.dropna()
-#             data_to_plot = np.array(data_to_plot)
-
-#             # Use the given window for trimming the data for fitting
-#             data_to_plot = np.delete(
-#                 data_to_plot, np.argwhere(data_to_plot < range_left)
-#             )
-#             data_to_plot = np.delete(
-#                 data_to_plot, np.argwhere(data_to_plot > range_right)
-#             )
-
-#             os.chdir(path)
-
-#             # Bins must be in units of 17.857 ps (2500/140)
-#             bins = np.arange(
-#                 np.min(data_to_plot),
-#                 np.max(data_to_plot),
-#                 2500 / 140 * multiplier * 2,
-#             )
-
-#             # Calculate histogram of timestamp differences for primary guess
-#             # of fit parameters and selecting a narrower window for the fit
-#             n, b = np.histogram(data_to_plot, bins)
-
-#             try:
-#                 n_argmax = np.argmax(n)
-#             except ValueError:
-#                 print("Couldn't find position of histogram max")
-
-#             if file_offset_abs is not None:
-#                 try:
-#                     data_offset = np.load(file_offset_abs)
-#                     delay_pix1 = data_offset[pix_left]
-#                     delay_pix2 = data_offset[pix_right]
-#                     data_to_plot = data_to_plot - delay_pix1 + delay_pix2
-#                 except FileNotFoundError:
-#                     print(
-#                         "No absolute path to the '.npy' file with "
-#                         "the offset calibration data was provided. Offset "
-#                         "calibration is not applied."
-#                     )
-#                     pass
-
-#             # Bins must be in units of 17.857 ps (2500/140)
-#             bins = np.arange(
-#                 np.min(data_to_plot),
-#                 np.max(data_to_plot),
-#                 2500 / 140 * multiplier,
-#             )
-
-#             n, b = np.histogram(data_to_plot, bins)
-
-#             if normalize:
-#                 n = n / np.median(n)
-
-#             bin_centers = (b - 2500 / 140 * multiplier / 2)[1:]
-
-#             par, pcov = utils.fit_gaussian(bin_centers, n)
-
-#             # Interpolate for smoother fit plot
-#             to_fit_b = np.linspace(
-#                 np.min(bin_centers),
-#                 np.max(bin_centers),
-#                 len(bin_centers) * 100,
-#             )
-#             to_fit_n = utils.gaussian(to_fit_b, par[0], par[1], par[2], par[3])
-
-#             perr = np.sqrt(np.diag(pcov))
-#             contrast = par[0] / par[3] * 100
-#             contrast_error = utils.error_propagation_division(
-#                 par[0], perr[0], par[3], perr[3]
-#             )
-
-#             # Contrast error in %
-#             contrast_error = contrast_error * 100
-
-#             # Prepare dataframe for fit parameters, if return of them is
-#             # requested
-#             if return_fit_params:
-#                 params_df = pd.DataFrame()
-#                 params_df["Fit parameter"] = [
-#                     "center (ps)",
-#                     "center_error (ps)",
-#                     "sigma (ps)",
-#                     "sigma_error (ps)",
-#                     "contrast (%)",
-#                     "contrast_error (%)",
-#                 ]
-#                 params_df[f"Peak at {par[1]:.0f} ps"] = [
-#                     par[1],
-#                     perr[1],
-#                     par[2],
-#                     perr[2],
-#                     contrast,
-#                     contrast_error,
-#                 ]
-#                 fit_params[f"{pix_left},{pix_right}"] = params_df
-
-#             fig = plt.figure()
-#             fig.subplots_adjust(top=0.94, right=0.93)
-#             plt.locator_params(axis="x", nbins=5)
-#             plt.xlabel(r"$\Delta$t (ps)")
-#             plt.ylabel("# of coincidences (-)")
-#             plt.step(
-#                 b[1:],
-#                 n,
-#                 color=color_data,
-#                 label="Data",
-#             )
-#             plt.plot(
-#                 to_fit_b,
-#                 to_fit_n,
-#                 "-",
-#                 color=color_fit,
-#                 label="Gaussian fit\n"
-#                 "\u03c3=({p1}\u00b1{pe1}) ps\n"
-#                 "\u03bc=({p2}\u00b1{pe2}) ps\n"
-#                 "C=({contrast}\u00b1{contrast_error}) %".format(
-#                     # "bkg={bkg}\u00b1{bkg_er}".format(
-#                     p1=format(par[2], ".0f"),
-#                     p2=format(par[1], ".0f"),
-#                     pe1=format(perr[2], ".0f"),
-#                     pe2=format(perr[1], ".0f"),
-#                     # bkg=format(par[3], ".0f"),
-#                     # bkg_er=format(perr[3], ".0f"),
-#                     contrast=format(contrast, ".1f"),
-#                     contrast_error=format(contrast_error, ".1f"),
-#                 ),
-#             )
-#             plt.legend(loc="best")
-#             if title_on is True:
-#                 plt.title(
-#                     "Gaussian fit of delta t histogram, pixels "
-#                     f"{pix_left}, {pix_right}"
-#                 )
-
-#             try:
-#                 os.chdir("results/fits")
-#             except FileNotFoundError:
-#                 os.makedirs("results/fits")
-#                 os.chdir("results/fits")
-
-#             plt.savefig(f"{file_name}_pixels_{pix_left},{pix_right}_fit.png")
-
-#             # Pickle the figure if requested
-#             if pickle_figure:
-#                 with open(
-#                     f"{file_name}_pixels_{pix_left},{pix_right}_fit.pkl", "wb"
-#                 ) as f:
-#                     pickle.dump(fig, f)
-
-#             os.chdir("../..")
-
-#     return fit_params if return_fit_params else None
-
 
 def _stderr(parameter):
     """Return the standard error of an lmfit parameter, nan if it has none.
@@ -354,6 +68,38 @@ def _stderr(parameter):
     TypeError and ended the loop over all remaining pairs.
     """
     return float("nan") if parameter.stderr is None else parameter.stderr
+
+
+def _background_noise(data_bckg, start, bin_width, scale=1.0):
+    """Noise of one background bin, and its error, for the SNR.
+
+    The background differences are binned from 'start' over 10 ns, in
+    bins of 'bin_width'; the noise of one bin is the Poisson one, the
+    square root of the mean count, divided by 'scale' when the signal
+    histogram was normalized by it.
+    """
+    edges = np.arange(start, start + 10e3 + bin_width, bin_width)
+    n, _ = np.histogram(np.asarray(data_bckg, dtype=float), bins=edges)
+    mean = float(np.mean(n)) if n.size else 0.0
+    if mean <= 0 or not scale:
+        return float("nan"), float("nan")
+    noise = np.sqrt(mean) / scale
+    noise_err = np.std(n) / np.sqrt(n.size) / (2 * np.sqrt(mean)) / scale
+    return noise, noise_err
+
+
+def _background_at_centre(params):
+    """Linear background at the fitted peak centre, and its error.
+
+    The covariance of intercept and slope is not included.
+    """
+    centre = params["center"].value
+    value = params["intercept"].value + params["slope"].value * centre
+    error = np.sqrt(
+        _stderr(params["intercept"]) ** 2
+        + (centre * _stderr(params["slope"])) ** 2
+    )
+    return value, error
 
 
 def _warn_if_no_peak(par, bin_width, window_width, normalize):
@@ -480,9 +226,7 @@ def fit_with_gaussian(
         Returned only if the "return_fit_params" is set to True.
 
     """
-    plt.ion()
-
-    os.chdir(path)
+    path = os.path.abspath(path)
 
     # Correct pixel addressing for motherboard on side '23'
     if correct_pix_address:
@@ -493,24 +237,9 @@ def fit_with_gaussian(
 
     # If name of the '.feather' file is not provided, get it based on
     # the '.dat' files in the folder
-    if ft_file is not None:
-        file_name = os.path.basename(ft_file).split(".")[0]
-        feather_file_name = ft_file
-    else:
-        files = sorted(glob.glob("*.dat*"))
-        file_name = files[0][:-4] + "-" + files[-1][:-4]
+    feather_file_name = utils.find_feather_file(path, ft_file)
+    file_name = os.path.splitext(os.path.basename(feather_file_name))[0]
 
-        try:
-            os.chdir("delta_ts_data")
-        except FileNotFoundError as exc:
-            raise FileNotFoundError(
-                "\nFile with data not found"
-            ) from exc
-
-        feather_file_name = glob.glob(f"*{file_name}.feather*")[0]
-
-    if not feather_file_name:
-        raise FileNotFoundError("\nFile with data not found")
 
     if return_fit_params:
         fit_params = {}
@@ -540,7 +269,6 @@ def fit_with_gaussian(
                 data_to_plot, np.argwhere(data_to_plot > range_right)
             )
 
-            os.chdir(path)
 
             if data_to_plot.size < 2:
                 print(
@@ -707,22 +435,18 @@ def fit_with_gaussian(
                     f"{pix_left}, {pix_right}"
                 )
 
-            try:
-                os.chdir("results/fits")
-            except FileNotFoundError:
-                os.makedirs("results/fits")
-                os.chdir("results/fits")
+            fits_folder = utils.results_folder(path, "fits")
 
-            plt.savefig(f"{file_name}_pixels_{pix_left},{pix_right}_fit.png")
+            plt.savefig(os.path.join(fits_folder, f"{file_name}_pixels_{pix_left},{pix_right}_fit.png"))
 
             # Pickle the figure if requested
             if pickle_figure:
                 with open(
-                    f"{file_name}_pixels_{pix_left},{pix_right}_fit.pkl", "wb"
+                    os.path.join(fits_folder, f"{file_name}_pixels_{pix_left},{pix_right}_fit.pkl"), "wb"
                 ) as f:
                     pickle.dump(fig, f)
 
-            os.chdir("../..")
+            plt.close(fig)
 
     return fit_params if return_fit_params else None
 
@@ -811,9 +535,7 @@ def fit_with_gaussian_combine(
         Returned only if the "return_fit_params" is set to True.
 
     """
-    plt.ion()
-
-    os.chdir(path)
+    path = os.path.abspath(path)
 
     # Correct pixel addressing for motherboard on side '23'
     if correct_pix_address:
@@ -824,24 +546,9 @@ def fit_with_gaussian_combine(
 
     # If name of the '.feather' file is not provided, get it based on
     # the '.dat' files in the folder
-    if ft_file is not None:
-        file_name = os.path.basename(ft_file).split(".")[0]
-        feather_file_name = ft_file
-    else:
-        files = sorted(glob.glob("*.dat*"))
-        file_name = files[0][:-4] + "-" + files[-1][:-4]
+    feather_file_name = utils.find_feather_file(path, ft_file)
+    file_name = os.path.splitext(os.path.basename(feather_file_name))[0]
 
-        try:
-            os.chdir("delta_ts_data")
-        except FileNotFoundError as exc:
-            raise FileNotFoundError(
-                "\nFile with data not found"
-            ) from exc
-
-        feather_file_name = glob.glob(f"*{file_name}.feather*")[0]
-
-    if not feather_file_name:
-        raise FileNotFoundError("\nFile with data not found")
 
     if return_fit_params:
         fit_params = {}
@@ -874,7 +581,6 @@ def fit_with_gaussian_combine(
                 data_to_plot, np.argwhere(data_to_plot > range_right)
             )
 
-            os.chdir(path)
 
             if data_to_plot.size < 2:
                 print(
@@ -1031,27 +737,23 @@ def fit_with_gaussian_combine(
             f"pixels {pixels_left[0]}-{pixels_left[-1]}, {pixels_right[0]}-{pixels_right[-1]}"
         )
 
-    try:
-        os.chdir("results/fits")
-    except FileNotFoundError:
-        os.makedirs("results/fits")
-        os.chdir("results/fits")
+    fits_folder = utils.results_folder(path, "fits")
 
     # fig.tight_layout()  # for perfect spacing between the plots
 
     plt.savefig(
-        f"{file_name}_pixels_{pixels_left[0]}-{pixels_left[-1]},{pixels_right[0]}-{pixels_right[-1]}_fit.png"
+        os.path.join(fits_folder, f"{file_name}_pixels_{pixels_left[0]}-{pixels_left[-1]},{pixels_right[0]}-{pixels_right[-1]}_fit.png")
     )
 
     # Pickle the figure if requested
     if pickle_figure:
         with open(
-            f"{file_name}_pixels_{pixels_left[0]}-{pixels_left[-1]},{pixels_right[0]}-{pixels_right[-1]}_fit.pkl",
+            os.path.join(fits_folder, f"{file_name}_pixels_{pixels_left[0]}-{pixels_left[-1]},{pixels_right[0]}-{pixels_right[-1]}_fit.pkl"),
             "wb",
         ) as f:
             pickle.dump(fig, f)
 
-    os.chdir("../..")
+    plt.close(fig)
 
     return fit_params if return_fit_params else None
 
@@ -1106,7 +808,8 @@ def fit_with_gaussian_all(
     color_d : str, optional
         Color for the histogram. The default is "rebeccapurple".
     color_f : str, optional
-        Color for the fit with Gaussian. The default is "darkorange".
+        Color for every fitted peak. The default is None, shades of
+        orange, one per peak.
     title_on : bool, optional
         Switch for showing the plot title. The default is "True".
     correct_pix_address : bool, optional
@@ -1137,7 +840,7 @@ def fit_with_gaussian_all(
         Returned only if the "return_fit_params" is set to True.
 
     """
-    os.chdir(path)
+    path = os.path.abspath(path)
 
     # Correct pixel addressing for motherboard on side '23'
     if correct_pix_address:
@@ -1148,24 +851,9 @@ def fit_with_gaussian_all(
 
     # If name of the '.feather' file is not provided, get it based on
     # the '.dat' files in the folder
-    if ft_file is not None:
-        file_name = os.path.basename(ft_file).split(".")[0]
-        feather_file_name = ft_file
-    else:
-        files = sorted(glob.glob("*.dat*"))
-        file_name = files[0][:-4] + "-" + files[-1][:-4]
+    feather_file_name = utils.find_feather_file(path, ft_file)
+    file_name = os.path.splitext(os.path.basename(feather_file_name))[0]
 
-        try:
-            os.chdir("delta_ts_data")
-        except FileNotFoundError as exc:
-            raise FileNotFoundError(
-                "\nFile with data not found"
-            ) from exc
-
-        feather_file_name = glob.glob(f"*{file_name}.feather*")[0]
-
-    if not feather_file_name:
-        raise FileNotFoundError("\nFile with data not found")
 
     if return_fit_params:
         fit_params = {}
@@ -1198,7 +886,6 @@ def fit_with_gaussian_all(
                 data_to_plot, np.argwhere(data_to_plot > range_right)
             )
 
-            os.chdir(path)
 
             if data_to_plot.size < 2:
                 print(
@@ -1252,15 +939,21 @@ def fit_with_gaussian_all(
                 label="Data",
             )
 
-            color_f = [
-                "darkorange",
-                "#ffa64e",
-                "#c16b0f",
-                "#ffbf81",
-                "#874d13",
-                "#ff9931",
-                "#e07c09",
-            ]
+            # One colour per fitted peak: the one given for all of them,
+            # or shades of orange
+            fit_colors = (
+                [color_f] * 7
+                if color_f is not None
+                else [
+                    "darkorange",
+                    "#ffa64e",
+                    "#c16b0f",
+                    "#ffbf81",
+                    "#874d13",
+                    "#ff9931",
+                    "#e07c09",
+                ]
+            )
             plt.xticks(
                 [-20e3, -10e3, 0, 10e3, 20e3],
                 [
@@ -1367,7 +1060,7 @@ def fit_with_gaussian_all(
                     bin_centers,
                     to_fit_n1,
                     "-",
-                    color=color_f[k],
+                    color=fit_colors[k],
                     linewidth=2,
                     label=f"{labels[k]}\n"
                     "\u03c3=({p1}\u00b1{pe1}) ps\n"
@@ -1412,25 +1105,21 @@ def fit_with_gaussian_all(
                     f"{pix_left}, {pix_right}"
                 )
 
-            try:
-                os.chdir("results/fits")
-            except FileNotFoundError as _:
-                os.makedirs("results/fits")
-                os.chdir("results/fits")
+            fits_folder = utils.results_folder(path, "fits")
 
             plt.savefig(
-                f"{file_name}_pixels_{pix_left},{pix_right}_all_fit.png"
+                os.path.join(fits_folder, f"{file_name}_pixels_{pix_left},{pix_right}_all_fit.png")
             )
 
             # Pickle the figure if requested
             if pickle_figure:
                 with open(
-                    f"{file_name}_pixels_{pix_left},{pix_right}_all_fit.pkl",
+                    os.path.join(fits_folder, f"{file_name}_pixels_{pix_left},{pix_right}_all_fit.pkl"),
                     "wb",
                 ) as f:
                     pickle.dump(fig, f)
 
-            os.chdir("../..")
+            plt.close(fig)
 
     return fit_params if return_fit_params else None
 
@@ -1585,7 +1274,7 @@ def fit_with_gaussian_full_sensor(
     if show:
         plt.ion()
 
-    os.chdir(path)
+    path = os.path.abspath(path)
 
     # Normalize the pixel input: two pixels, one of each half of the
     # sensor, or two lists of pixels to take against each other
@@ -1615,44 +1304,8 @@ def fit_with_gaussian_full_sensor(
     pixels_left = _to_group(pix_pair[0])
     pixels_right = _to_group(pix_pair[1])
 
-    if ft_file is not None:
-        feather_file_name = os.path.basename(ft_file).split(".")[0]
-        feather_file = ft_file
-    else:
-        # Assuming the current directory contains the board sub-folders
-        folders = glob.glob("*#*")
-
-        if len(folders) < 2:
-            raise ValueError(
-                "At least two folders with the specified pattern are required."
-            )
-
-        # Depending on the order of the folders, the ".feather" file naming
-        # could be different. Collect names for both possible orderings.
-        os.chdir(folders[0])
-        files_all = sorted(glob.glob("*.dat*"))
-        feather_file_name1 = files_all[0][:-4] + "-"
-        feather_file_name2 = "-" + files_all[-1][:-4]
-
-        os.chdir(f"../{folders[1]}")
-        files_all = sorted(glob.glob("*.dat*"))
-        feather_file_name1 += files_all[-1][:-4]
-        feather_file_name2 = files_all[0][:-4] + feather_file_name2
-
-        os.chdir("..")
-
-        feather_file_path1 = f"delta_ts_data/{feather_file_name1}.feather"
-        feather_file_path2 = f"delta_ts_data/{feather_file_name2}.feather"
-        feather_file, feather_file_name = (
-            (feather_file_path1, feather_file_name1)
-            if os.path.isfile(feather_file_path1)
-            else (feather_file_path2, feather_file_name2)
-        )
-
-        if not os.path.isfile(feather_file):
-            raise FileNotFoundError(
-                "'.feather' file with timestamps differences was not found"
-            )
+    feather_file = utils.find_feather_file(path, ft_file, full_sensor=True)
+    feather_file_name = os.path.splitext(os.path.basename(feather_file))[0]
 
     data = ft.read_feather(f"{feather_file}")
 
@@ -2109,7 +1762,7 @@ def fit_with_gaussian_lmfit(
     FileNotFoundError
         Raised if the 'delta_ts_data' folder was not found.
     """
-    os.chdir(path)
+    path = os.path.abspath(path)
 
     # Correct pixel addressing for motherboard on side '23'
     if correct_pix_address:
@@ -2120,22 +1773,8 @@ def fit_with_gaussian_lmfit(
 
     # If name of the '.feather' file is not provided, get it based on
     # the '.dat' files in the folder
-    if ft_file is not None:
-        file_name = os.path.basename(ft_file).split(".")[0]
-        feather_file_name = ft_file
-    else:
-        files = sorted(glob.glob("*.dat*"))
-        file_name = files[0][:-4] + "-" + files[-1][:-4]
-
-        try:
-            os.chdir("delta_ts_data")
-        except FileNotFoundError as exc:
-            raise FileNotFoundError(
-                "Folder 'delta_ts_data' with the "
-                "timestamps differences was not found."
-            ) from exc
-
-        feather_file_name = glob.glob(f"*{file_name}.feather*")[0]
+    feather_file_name = utils.find_feather_file(path, ft_file)
+    file_name = os.path.splitext(os.path.basename(feather_file_name))[0]
 
     # # Select the column of delta ts for the requested pair of pixels
     # if pix_pair is not None:
@@ -2152,8 +1791,6 @@ def fit_with_gaussian_lmfit(
     #     data = ft.read_feather(ft_file)
     #     pix_pair = [int(x) for x in data.columns[0].split(",")]
 
-    if not feather_file_name:
-        raise FileNotFoundError("\nFile with data not found")
 
     if return_fit_params:
         fit_params = {}
@@ -2186,24 +1823,6 @@ def fit_with_gaussian_lmfit(
                 & (data_to_plot < range_right + 10e3)
             ].dropna()
 
-            n, _ = np.histogram(data_bckg, bins=200)
-
-            # Normalize - same as signal
-            if normalize:
-                n = n / np.median(n)
-
-            # The divisor in the SNR (signal height / sigma of bckg)
-            # Original: bin-to-bin scatter across background bins
-            # bckg_stderr = np.std(n)
-            # bckg_stderr_err = bckg_stderr / np.sqrt((2 * np.sum(n) - 1))
-
-            # Alternative: Poissonian noise of a single bin (sqrt of mean bin count)
-            # More accurate when background is flat; roll back to lines above if not
-            bckg_stderr = np.sqrt(np.mean(n))
-            bckg_stderr_err = (
-                1 / (2 * np.sqrt(np.mean(n))) * (np.std(n) / np.sqrt(len(n)))
-            )
-
             # Calculate histogram
             # Scott's rule for the number of bins
 
@@ -2225,6 +1844,16 @@ def fit_with_gaussian_lmfit(
             except ValueError:
                 print(f"Can't calculate bins for {pix_left},{pix_right}")
                 continue
+
+            # The SNR compares the peak height with the noise of one
+            # background bin, so the background is binned as finely as
+            # the signal, and scaled the same way when normalized
+            bckg_stderr, bckg_stderr_err = _background_noise(
+                data_bckg,
+                range_right,
+                bins[1] - bins[0],
+                np.median(counts) if normalize else 1.0,
+            )
 
             # Normalize
             if normalize:
@@ -2267,13 +1896,7 @@ def fit_with_gaussian_lmfit(
                     np.max(bin_centers),
                     len(bin_centers) * 100,
                 )
-                fit_counts_plot = utils.gaussian(
-                    fit_bins_plot,
-                    result.params["height"].value,
-                    result.params["center"].value,
-                    result.params["sigma"].value,
-                    result.params["intercept"].value,
-                )
+                fit_counts_plot = result.eval(x=fit_bins_plot)
 
             # Plot results
             fig, ((ax1, _), (ax2, ax3)) = plt.subplots(
@@ -2314,17 +1937,15 @@ def fit_with_gaussian_lmfit(
                 contrast = result.params["height"].value * 100
                 contrast_stderr = _stderr(result.params["height"]) * 100
             else:
-                contrast = (
-                    result.params["height"].value
-                    / result.params["intercept"].value
-                    * 100
-                )
+                # the background under the peak, slope included
+                bckg_at_peak, bckg_at_peak_err = _background_at_centre(result.params)
+                contrast = result.params["height"].value / bckg_at_peak * 100
                 contrast_stderr = (
                     utils.error_propagation_division(
                         result.params["height"].value,
                         _stderr(result.params["height"]),
-                        result.params["intercept"].value,
-                        _stderr(result.params["intercept"]),
+                        bckg_at_peak,
+                        bckg_at_peak_err,
                     )
                     * 100
                 )
@@ -2434,25 +2055,22 @@ def fit_with_gaussian_lmfit(
             print(result.fit_report())
 
             # Save the plot
-            try:
-                os.chdir(os.path.join(path, r"results/fits"))
-            except FileNotFoundError as _:
-                os.makedirs(os.path.join(path, r"results/fits"))
-                os.chdir(os.path.join(path, r"results/fits"))
+            fits_folder = utils.results_folder(path, "fits")
 
             # plot_name = ft_file.split(".")[0]
             plot_name = file_name
             plt.savefig(
-                f"{plot_name}_pixels_{pix_left},{pix_right}_fancy_fit.png"
+                os.path.join(fits_folder, f"{plot_name}_pixels_{pix_left},{pix_right}_fancy_fit.png")
             )
 
             # Pickle the figure if requested
             if pickle_figure:
                 with open(
-                    f"{file_name}_pixels_{pix_left},{pix_right}_fancy_fit.pkl",
+                    os.path.join(fits_folder, f"{file_name}_pixels_{pix_left},{pix_right}_fancy_fit.pkl"),
                     "wb",
                 ) as f:
                     pickle.dump(fig, f)
+            plt.close(fig)
 
             if return_fit_params:
                 norm_residuals = (counts - result.best_fit) / np.sqrt(
@@ -2466,7 +2084,7 @@ def fit_with_gaussian_lmfit(
                     "norm_residuals": norm_residuals,
                 }
 
-    os.chdir("../..")
+
 
     if return_fit_params:
         return fit_params
@@ -2556,32 +2174,16 @@ def fit_with_gaussian_lmfit_with_stats(
     FileNotFoundError
         Raised if the 'delta_ts_data' folder was not found.
     """
-    os.chdir(path)
+    path = os.path.abspath(path)
 
     if correct_pix_address:
         pixels = utils.correct_pixels_address(pixels)
 
     pixels_left, pixels_right = utils.pixel_list_transform(pixels)
 
-    if ft_file is not None:
-        file_name = os.path.basename(ft_file).split(".")[0]
-        feather_file_name = ft_file
-    else:
-        files = sorted(glob.glob("*.dat*"))
-        file_name = files[0][:-4] + "-" + files[-1][:-4]
+    feather_file_name = utils.find_feather_file(path, ft_file)
+    file_name = os.path.splitext(os.path.basename(feather_file_name))[0]
 
-        try:
-            os.chdir("delta_ts_data")
-        except FileNotFoundError as exc:
-            raise FileNotFoundError(
-                "Folder 'delta_ts_data' with the "
-                "timestamps differences was not found."
-            ) from exc
-
-        feather_file_name = glob.glob(f"*{file_name}.feather*")[0]
-
-    if not feather_file_name:
-        raise FileNotFoundError("\nFile with data not found")
 
     if return_fit_params:
         fit_params = {}
@@ -2609,16 +2211,6 @@ def fit_with_gaussian_lmfit_with_stats(
                 & (data_to_plot < range_right + 10e3)
             ].dropna()
 
-            n, _ = np.histogram(data_bckg, bins=200)
-
-            if normalize:
-                n = n / np.median(n)
-
-            bckg_stderr = np.sqrt(np.mean(n))
-            bckg_stderr_err = (
-                1 / (2 * np.sqrt(np.mean(n))) * (np.std(n) / np.sqrt(len(n)))
-            )
-
             if multiplier is None:
                 number_of_bins = (
                     3.5
@@ -2637,6 +2229,16 @@ def fit_with_gaussian_lmfit_with_stats(
             except ValueError:
                 print(f"Can't calculate bins for {pix_left},{pix_right}")
                 continue
+
+            # The SNR compares the peak height with the noise of one
+            # background bin, so the background is binned as finely as
+            # the signal, and scaled the same way when normalized
+            bckg_stderr, bckg_stderr_err = _background_noise(
+                data_bckg,
+                range_right,
+                bins[1] - bins[0],
+                np.median(counts) if normalize else 1.0,
+            )
 
             if normalize:
                 counts = counts / np.median(counts)
@@ -2726,30 +2328,22 @@ def fit_with_gaussian_lmfit_with_stats(
                     np.max(bin_centers),
                     len(bin_centers) * 100,
                 )
-                fit_counts_plot = utils.gaussian(
-                    fit_bins_plot,
-                    result.params["height"].value,
-                    result.params["center"].value,
-                    result.params["sigma"].value,
-                    result.params["intercept"].value,
-                )
+                fit_counts_plot = result.eval(x=fit_bins_plot)
 
             # --- Contrast & SNR ---
             if normalize:
                 contrast = result.params["height"].value * 100
                 contrast_stderr = _stderr(result.params["height"]) * 100
             else:
-                contrast = (
-                    result.params["height"].value
-                    / result.params["intercept"].value
-                    * 100
-                )
+                # the background under the peak, slope included
+                bckg_at_peak, bckg_at_peak_err = _background_at_centre(result.params)
+                contrast = result.params["height"].value / bckg_at_peak * 100
                 contrast_stderr = (
                     utils.error_propagation_division(
                         result.params["height"].value,
                         _stderr(result.params["height"]),
-                        result.params["intercept"].value,
-                        _stderr(result.params["intercept"]),
+                        bckg_at_peak,
+                        bckg_at_peak_err,
                     )
                     * 100
                 )
@@ -2875,22 +2469,19 @@ def fit_with_gaussian_lmfit_with_stats(
             plt.subplots_adjust(hspace=0.05, wspace=0.05)
 
             # Save per-pair figure
-            try:
-                os.chdir(os.path.join(path, r"results/fits"))
-            except FileNotFoundError:
-                os.makedirs(os.path.join(path, r"results/fits"))
-                os.chdir(os.path.join(path, r"results/fits"))
+            fits_folder = utils.results_folder(path, "fits")
 
             plt.savefig(
-                f"{file_name}_pixels_{pix_left},{pix_right}_fancy_fit_diagnostics.png"
+                os.path.join(fits_folder, f"{file_name}_pixels_{pix_left},{pix_right}_fancy_fit_diagnostics.png")
             )
 
             if pickle_figure:
                 with open(
-                    f"{file_name}_pixels_{pix_left},{pix_right}_fancy_fit_diagnostics.pkl",
+                    os.path.join(fits_folder, f"{file_name}_pixels_{pix_left},{pix_right}_fancy_fit_diagnostics.pkl"),
                     "wb",
                 ) as f:
                     pickle.dump(fig, f)
+            plt.close(fig)
 
             if return_fit_params:
 
@@ -2941,16 +2532,12 @@ def fit_with_gaussian_lmfit_with_stats(
 
         plt.tight_layout()
 
-        try:
-            os.chdir(os.path.join(path, r"results/fits"))
-        except FileNotFoundError:
-            os.makedirs(os.path.join(path, r"results/fits"))
-            os.chdir(os.path.join(path, r"results/fits"))
+        fits_folder = utils.results_folder(path, "fits")
 
-        plt.savefig(f"{file_name}_fit_diagnostics_summary.png")
-        # plt.close(fig_summary)
+        plt.savefig(os.path.join(fits_folder, f"{file_name}_fit_diagnostics_summary.png"))
+        plt.close(fig_summary)
 
-    os.chdir("../..")
+
 
     if return_fit_params:
         return fit_params

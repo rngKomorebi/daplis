@@ -190,16 +190,17 @@ def collect_data_and_apply_mask(
         rates = timestamps_per_pixel / acq_window_length / total_cycles
 
     if save_to_file:
-        files.sort(key=os.path.getmtime)
-        file_name = files[0][:-4] + "-" + files[-1][:-4]
-        try:
-            os.chdir("senpop_data")
-        except FileNotFoundError as _:
-            os.mkdir("senpop_data")
-            os.chdir("senpop_data")
-
-        np.savetxt(f"{file_name}_senpop_numbers.txt", timestamps_per_pixel)
-        os.chdir("..")
+        names = sorted(files, key=os.path.basename)
+        first = os.path.splitext(os.path.basename(names[0]))[0]
+        last = os.path.splitext(os.path.basename(names[-1]))[0]
+        folder = os.path.join(
+            os.path.dirname(os.path.abspath(names[0])), SENPOP_DIR
+        )
+        os.makedirs(folder, exist_ok=True)
+        np.savetxt(
+            os.path.join(folder, f"{first}-{last}_senpop_numbers.txt"),
+            timestamps_per_pixel,
+        )
 
     if calculate_rates:
         return timestamps_per_pixel, rates
@@ -268,80 +269,67 @@ def plot_single_pix_hist(
 
     if type(pixels) is int:
         pixels = [pixels]
+    if pixels is None:
+        pixels = np.arange(145, 165, 1)
 
-    os.chdir(path)
+    path = os.path.abspath(path)
+    data_files = utils.data_files(path)
+    if not data_files:
+        raise FileNotFoundError(f"No '.dat' files were found in {path}")
+    folder = utils.results_folder(path, "single pixel histograms")
 
-    # data_files = glob.glob("*.dat*")
-    data_files = glob.glob("*.dat*")
-    data_files.sort(key=os.path.getmtime)
+    # Define matrix of pixel coordinates, where rows are numbers of TDCs
+    # and columns are the pixels that connected to these TDCs
+    if firmware_version == "2212s":
+        pix_coor = np.arange(256).reshape(4, 64).T
+    elif firmware_version == "2212b":
+        pix_coor = np.arange(256).reshape(64, 4)
+    else:
+        raise ValueError(
+            f"Firmware version {firmware_version!r} is not recognized; "
+            "use '2212s' or '2212b'."
+        )
 
-    for i, num in enumerate(data_files):
-        print(f"> > > Plotting pixel histograms, Working on {num} < < <\n")
+    # Bins of 'multiplier' average TDC bins, 17.857 us by default
+    bins = np.arange(0, cycle_length, 2500 / 140 * multiplier)
+
+    for file in data_files:
+        name = os.path.basename(file)
+        print(f"> > > Plotting pixel histograms, Working on {name} < < <\n")
 
         data_pixels, data_timestamps = f_up.unpack_binary_data(
-            num,
+            file,
             daughterboard_number,
             motherboard_number,
             firmware_version,
             timestamps,
         )
 
-        bins = np.arange(
-            0, cycle_length, 2500 / 140 * multiplier
-        )  # bin size of 17.867 us
-
-        if pixels is None:
-            pixels = np.arange(145, 165, 1)
-
-        for i, _ in enumerate(pixels):
-            plt.figure()
-            # Define matrix of pixel coordinates, where rows are numbers
-            # of TDCs and columns are the pixels that connected to
-            # these TDCs
-            if firmware_version == "2212s":
-                pix_coor = np.arange(256).reshape(4, 64).T
-            elif firmware_version == "2212b":
-                pix_coor = np.arange(256).reshape(64, 4)
-            else:
-                raise ValueError(
-                    f"Firmware version {firmware_version!r} is not recognized; "
-                    "use '2212s' or '2212b'."
-                )
-            tdc, pix = np.argwhere(pix_coor == pixels[i])[0]
+        for pixel in pixels:
+            fig = plt.figure()
+            tdc, pix = np.argwhere(pix_coor == pixel)[0]
             mask = (data_pixels[tdc] == pix) & (data_timestamps[tdc] >= 0)
-            ind = np.nonzero(mask)[0]
-            data_to_plot = data_timestamps[tdc][ind]
+            # TDC codes to ps, the unit the bins are in
+            data_to_plot = data_timestamps[tdc][mask] * 2500 / 140
 
-            n, b, p = plt.hist(data_to_plot, bins=bins, color=color)
+            n, b, _ = plt.hist(data_to_plot, bins=bins, color=color)
             if fit_average is True:
-                av_win = np.zeros(int(len(n) / 10) + 1)
-                av_win_in = np.zeros(int(len(n) / 10) + 1)
-                for j, _ in enumerate(av_win):
-                    av_win[j] = n[j * 10 : j * 10 + 1]
-                    av_win_in[j] = b[j * 10 : j * 10 + 1]
-
-                a = 1
-                b = np.average(n)
-
-                par, _ = curve_fit(_lin_fit, av_win_in, av_win, p0=[a, b])
-
-                av_win_fit = _lin_fit(av_win_in, par[0], par[1])
+                # every tenth bin, as a coarse picture of the trend
+                av_win = n[::10]
+                av_win_in = b[:-1][::10]
+                par, _ = curve_fit(
+                    _lin_fit, av_win_in, av_win, p0=[1, np.average(n)]
+                )
+                plt.plot(
+                    av_win_in, _lin_fit(av_win_in, *par), linewidth=8
+                )
 
             plt.xlabel("Time (ps)")
             plt.ylabel("Counts (-)")
-            # plt.plot(av_win_in, av_win, color="black", linewidth=8)
-            if fit_average is True:
-                plt.gcf()
-                plt.plot(av_win_in, av_win_fit, linewidth=8)
             plt.ticklabel_format(axis="y", style="sci", scilimits=(0, 0))
-            plt.title(f"Pixel {pixels[i]}")
-            try:
-                os.chdir("results/single pixel histograms")
-            except FileNotFoundError as _:
-                os.makedirs("results/single pixel histograms")
-                os.chdir("results/single pixel histograms")
-            plt.savefig(f"{num}, pixel {pixels[i]}.png")
-            os.chdir("../..")
+            plt.title(f"Pixel {pixel}")
+            fig.savefig(os.path.join(folder, f"{name}, pixel {pixel}.png"))
+            plt.close(fig)
 
 
 #: Sub-folder, inside the data folder, holding the saved sensor-population
@@ -682,6 +670,34 @@ def _plot_sensor_population_figure(
     return fig
 
 
+def _save_population_figures(
+    data_path, plot_name, suffix, fig_rates, fig_photons, pickle_fig
+):
+    """Save the two population figures in 'results/sensor_population'.
+
+    The figures are closed afterwards; they are returned to the caller
+    all the same, and can still be saved again or displayed.
+    """
+    folder = utils.results_folder(data_path, "sensor_population")
+    fig_rates.savefig(os.path.join(folder, f"{plot_name}_rates{suffix}.png"))
+    fig_photons.savefig(
+        os.path.join(folder, f"{plot_name}_photons{suffix}.png")
+    )
+    print(
+        f"> > > The plots are saved as '{plot_name}_rates{suffix}.png' and "
+        f"'{plot_name}_photons{suffix}.png' in {folder} < < <"
+    )
+    if pickle_fig:
+        for fig, kind in ((fig_rates, "rates"), (fig_photons, "photons")):
+            with open(
+                os.path.join(folder, f"{plot_name}_{kind}{suffix}.pickle"),
+                "wb",
+            ) as f:
+                pickle.dump(fig, f)
+    plt.close(fig_rates)
+    plt.close(fig_photons)
+
+
 def plot_sensor_population(
     path: str,
     daughterboard_number: str,
@@ -833,14 +849,9 @@ def plot_sensor_population(
     if max_files is not None and max_files < 1:
         raise ValueError("'max_files' should be a positive number or None")
 
-    # Resolved before the chdir: afterwards a relative 'path' would
-    # resolve against the data folder itself
     data_path = os.path.abspath(path)
 
-    os.chdir(path)
-
-    files = glob.glob("*.dat*")
-    files.sort(key=os.path.getmtime)
+    files = utils.data_files(data_path)
 
     if not files:
         raise FileNotFoundError(f"No '.dat' files were found in {path}")
@@ -851,10 +862,9 @@ def plot_sensor_population(
     # A single file requested is named after that file, anything else
     # after the range of files it covers
     single_file = max_files == 1
-    if single_file:
-        plot_name = files[0][:-4]
-    else:
-        plot_name = files[0][:-4] + "-" + files[-1][:-4]
+    first = os.path.splitext(os.path.basename(files[0]))[0]
+    last = os.path.splitext(os.path.basename(files[-1]))[0]
+    plot_name = first if single_file else f"{first}-{last}"
 
     npy_path = _senpop_npy_path(data_path, plot_name)
     metadata = _senpop_metadata(
@@ -950,214 +960,13 @@ def plot_sensor_population(
         peak_threshold=peak_threshold,
     )
 
-    # Save the figures
-    try:
-        os.chdir("results/sensor_population")
-    except FileNotFoundError:
-        os.makedirs("results/sensor_population")
-        os.chdir("results/sensor_population")
-
     suffix = "_single_file" if single_file else ""
-    fig_rates.savefig(f"{plot_name}_rates{suffix}.png")
-    fig_photons.savefig(f"{plot_name}_photons{suffix}.png")
-    where_saved = os.getcwd()
-    print(
-        f"> > > The plots are saved as '{plot_name}_rates{suffix}.png' and "
-        f"'{plot_name}_photons{suffix}.png' in {where_saved} < < <"
+    _save_population_figures(
+        data_path, plot_name, suffix, fig_rates, fig_photons, pickle_fig
     )
-    if pickle_fig:
-        pickle.dump(fig_rates, open(f"{plot_name}_rates{suffix}.pickle", "wb"))
-        pickle.dump(
-            fig_photons, open(f"{plot_name}_photons{suffix}.pickle", "wb")
-        )
-
-    os.chdir("../..")
-
     return fig_rates, fig_photons
 
 
-# def plot_sensor_population_rates(
-#     path: str,
-#     daughterboard_number: str,
-#     motherboard_number: str,
-#     firmware_version: str,
-#     timestamps: int = 512,
-#     y_scale: str = "linear",
-#     style: str = "-o",
-#     apply_hot_pixel_mask: bool = True,
-#     color: str = "rebeccapurple",
-#     correct_pix_address: bool = False,
-#     pickle_fig: bool = False,
-#     absolute_timestamps: bool = False,
-#     single_file: bool = False,
-# ) -> None:
-#     """Plot number of timestamps in each pixel for all datafiles.
-
-#     Plot sensor population as number of timestamps vs. pixel number.
-#     Analyzes all data files in the given folder. The output figure is saved
-#     in the "results" folder, which is created if it does not exist, in
-#     the same folder where datafiles are. Works with the firmware version
-#     '2212'.
-
-#     Parameters
-#     ----------
-#     path : str
-#         Path to the datafiles.
-#     daughterboard_number : str
-#         The LinoSPAD2 daughterboard number. Required for choosing the
-#         correct calibration data.
-#     motherboard_number : str
-#         The LinoSPAD2 motherboard number, including the "#".
-#     firmware_version : str
-#         LinoSPAD2 firmware version. Versions '2212b' (block) or '2212s'
-#         (skip) are recognized.
-#     timestamps : int, optional
-#         Number of timestamps per pixel per acquisition cycle. Default is
-#         "512".
-#     y_scale : str, optional
-#         Scale for the y-axis of the plot. Use "log" for logarithmic.
-#         The default is "linear".
-#     style : str, optional
-#         Style of the plot. The default is "-o".
-#     apply_hot_pixel_mask : bool, optional
-#         Switch for applying the mask on warm/hot pixels. The default is
-#         True.
-#     color : str, optional
-#         Color for the plot. The default is 'rebeccapurple'.
-#     correct_pix_address : bool, optional
-#         Switch for correcting pixel addressing for the faulty firmware
-#         version for the 23 side of the daughterboard. The default is
-#         False.
-#     pickle_fig : bool, optional
-#         Switch for pickling the figure. Can be used when plotting takes
-#         a lot of time. The default is False.
-#     absolute_timestamps : bool, optional
-#         Indicator for data files with absolute timestamps. Default is
-#         False.
-#     single_file : optional
-#         Switch for using only the first file in the folder. Can be
-#         utilized for a quick plot. The default is False.
-
-#     Returns
-#     -------
-#     None.
-
-#     Examples
-#     -------
-#     An example how the function can be used to get the sensor
-#     occupation from a single file while looking for peaks - the most
-#     quick and straightforward approach to find where the beams were
-#     focused and get the peak position for further use in, e.g., delta_t
-#     functions. Here, the data were collected using the '23'-side
-#     sensor half which required correction of the pixel addressing.
-#     Offset calibration for the sensor is not available therefore
-#     it should be skipped.
-
-#     First, get the absolute path to where the '.dat' files are.
-#     >>> path = r'C:/Path/To/Data'
-
-#     Now to the function itself.
-#     >>> plot_sensor_popuation(
-#     >>> path,
-#     >>> daughterboard_number="NL11",
-#     >>> motherboard_number="#21",
-#     >>> firmware_version="2212s",
-#     >>> timestamps = 1000,
-#     >>> correct_pix_address = True,
-#     >>> find_peaks = True,
-#     >>> single_file = True,
-#     >>> )
-#     """
-#     # parameter type check
-#     if not isinstance(firmware_version, str):
-#         raise TypeError(
-#             "'firmware_version' should be a string, '2212b' or '2212s'"
-#         )
-#     if not isinstance(daughterboard_number, str):
-#         raise TypeError(
-#             "'daughterboard_number' should be a string, 'NL11' or 'A5'"
-#         )
-#     if not isinstance(motherboard_number, str):
-#         raise TypeError("'motherboard_number' should be a string")
-
-#     os.chdir(path)
-
-#     files = glob.glob("*.dat*")
-#     files.sort(key=os.path.getmtime)
-
-#     if single_file:
-#         files = files[0]
-#         plot_name = files[:-4]
-#     else:
-#         plot_name = files[0][:-4] + "-" + files[-1][:-4]
-
-#     print(
-#         "\n> > > Collecting data for sensor population plot,"
-#         f"Working in {path} < < <\n"
-#     )
-
-#     # If fitting the peaks, calculate the photon rates in each peak as
-#     # well
-#     _, rates = collect_data_and_apply_mask(
-#         files,
-#         daughterboard_number,
-#         motherboard_number,
-#         firmware_version,
-#         timestamps,
-#         apply_hot_pixel_mask,
-#         absolute_timestamps,
-#         save_to_file=False,
-#         correct_pix_address=correct_pix_address,
-#         calculate_rates=True,
-#     )
-
-#     # Plotting
-#     print("\n> > > Plotting < < <\n")
-#     plt.rcParams.update({"font.size": 30})
-#     fig = plt.figure(figsize=(16, 10))
-#     fig.subplots_adjust(top=0.94, right=0.93)
-#     if y_scale == "log":
-#         plt.yy_scale("log")
-#     if np.max(rates) > 1e3:
-#         plt.plot(rates / 1e3, style, color=color)
-#         plt.ylabel("Photon rate (kHz)")
-#     elif np.max(rates) > 1e6:
-#         plt.plot(rates / 1e6, style, color=color)
-#         plt.ylabel("Photon rate (MHz)")
-#     else:
-#         plt.plot(rates, style, color=color)
-#         plt.ylabel("Photon rate (Hz)")
-#     plt.xlabel("Pixel number (-)")
-
-#     # Save the figure
-#     try:
-#         os.chdir("results/sensor_population")
-#     except FileNotFoundError:
-#         os.makedirs("results/sensor_population")
-#         os.chdir("results/sensor_population")
-#     # fig.tight_layout()
-#     if single_file:
-#         plt.savefig(f"{plot_name}_single_file_ver2.png")
-#         print(
-#             "> > > The plot is saved as '{plot_name}_rates_single_file.png'"
-#             "in {os.getcwd()} < < <"
-#         )
-#         if pickle_fig:
-#             pickle.dump(
-#                 fig, open(f"{plot_name}_rates_single_file.pickle", "wb")
-#             )
-#     else:
-#         plt.savefig(f"{plot_name}.png")
-#         print(
-#             f"> > > The plot is saved as '{plot_name}_rates.png' "
-#             f"in {os.getcwd()} < < <"
-#         )
-#         if pickle_fig:
-#             pickle.dump(fig, open(f"{plot_name}_rates.pickle", "wb"))
-
-#     os.chdir("../..")
-
-#     return fig
 
 
 def plot_sensor_population_full_sensor(
@@ -1284,40 +1093,44 @@ def plot_sensor_population_full_sensor(
     if max_files is not None and max_files < 1:
         raise ValueError("'max_files' should be a positive number or None")
 
-    # Resolved before the chdirs: afterwards a relative 'path' would
-    # resolve against a data folder itself
     data_path = os.path.abspath(path)
 
     # Get the two folders with data from both FPGAs/sensor halves
-    os.chdir(path)
-    path1 = os.path.abspath(glob.glob(f"*{motherboard_number1}*")[0])
-    path2 = os.path.abspath(glob.glob(f"*{motherboard_number2}*")[0])
+    def _board_folder(board):
+        exact = os.path.join(data_path, board)
+        if os.path.isdir(exact):
+            return exact
+        found = glob.glob(
+            os.path.join(utils.glob_escape(data_path), f"*{board}*")
+        )
+        if not found:
+            raise FileNotFoundError(f"Data from {board} not found")
+        return os.path.abspath(found[0])
+
+    path1 = _board_folder(motherboard_number1)
+    path2 = _board_folder(motherboard_number2)
 
     # Both file lists are collected first: they name the '.npy' and the
     # figures, which has to be known before deciding whether anything
     # needs unpacking at all
-    os.chdir(path1)
-    files1 = glob.glob("*.dat*")
-    files1.sort(key=os.path.getmtime)
+    files1 = utils.data_files(path1)
     if not files1:
         raise FileNotFoundError(f"No '.dat' files were found in {path1}")
     if max_files is not None:
         files1 = files1[:max_files]
-    plot_name1 = files1[0][:-4] + "-"
+    plot_name1 = os.path.splitext(os.path.basename(files1[0]))[0] + "-"
     # File sizes only, so this costs nothing and can be recorded in the
     # metadata before deciding whether anything needs unpacking
     have1 = [
         f_up.has_absolute_timestamps(file, timestamps) for file in files1
     ]
 
-    os.chdir(path2)
-    files2 = glob.glob("*.dat*")
-    files2.sort(key=os.path.getmtime)
+    files2 = utils.data_files(path2)
     if not files2:
         raise FileNotFoundError(f"No '.dat' files were found in {path2}")
     if max_files is not None:
         files2 = files2[:max_files]
-    plot_name2 = files2[-1][:-4]
+    plot_name2 = os.path.splitext(os.path.basename(files2[-1]))[0]
     have2 = [
         f_up.has_absolute_timestamps(file, timestamps) for file in files2
     ]
@@ -1364,8 +1177,6 @@ def plot_sensor_population_full_sensor(
             )
 
         # First motherboard / half of the sensor
-        os.chdir(path1)
-
         print(
             "\n> > > Collecting data for sensor population plot,"
             f"Working in {path1} < < <\n"
@@ -1388,8 +1199,6 @@ def plot_sensor_population_full_sensor(
         )
 
         # Second motherboard / half of the sensor
-        os.chdir(path2)
-
         print(
             "\n> > > Collecting data for sensor population plot,"
             f"Working in {path2} < < <\n"
@@ -1451,30 +1260,10 @@ def plot_sensor_population_full_sensor(
         peak_threshold=peak_threshold,
     )
 
-    # Save the figures
-    os.chdir(data_path)
-    try:
-        os.chdir("results/sensor_population")
-    except FileNotFoundError:
-        os.makedirs("results/sensor_population")
-        os.chdir("results/sensor_population")
-
     suffix = "_single_file" if max_files == 1 else ""
-    fig_rates.savefig(f"{plot_name}_rates{suffix}.png")
-    fig_photons.savefig(f"{plot_name}_photons{suffix}.png")
-    where_saved = os.getcwd()
-    print(
-        f"> > > The plots are saved as '{plot_name}_rates{suffix}.png' and "
-        f"'{plot_name}_photons{suffix}.png' in {where_saved} < < <"
+    _save_population_figures(
+        data_path, plot_name, suffix, fig_rates, fig_photons, pickle_fig
     )
-    if pickle_fig:
-        pickle.dump(fig_rates, open(f"{plot_name}_rates{suffix}.pickle", "wb"))
-        pickle.dump(
-            fig_photons, open(f"{plot_name}_photons{suffix}.pickle", "wb")
-        )
-
-    os.chdir("../..")
-
     return fig_rates, fig_photons
 
 

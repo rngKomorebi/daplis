@@ -93,7 +93,7 @@ def apply_mask(
     return mask
 
 
-def unpickle_plot(path: str, plot_type: str, interactive: bool = True) -> None:
+def unpickle_plot(path: str, plot_type: str, interactive: bool = True) -> list:
     """Unpickle and display a matplotlib figure.
 
     This function loads a previously pickled matplotlib figure from the
@@ -108,7 +108,8 @@ def unpickle_plot(path: str, plot_type: str, interactive: bool = True) -> None:
     Parameters
     ----------
     path : str
-        Path to the folder containing the pickled matplotlib figure.
+        Path to the folder with the data files; the figures are looked
+        for in its "results/<plot_type>" folder.
     plot_type : str
         Type of the plot. Should be one of 'sensor_population', 'fits',
         or 'delta_t'.
@@ -124,7 +125,8 @@ def unpickle_plot(path: str, plot_type: str, interactive: bool = True) -> None:
 
     Returns
     -------
-    None.
+    list of matplotlib.figure.Figure
+        The figures found for the data in 'path'.
 
     """
     if plot_type not in ["sensor_population", "fits", "delta_t"]:
@@ -132,18 +134,24 @@ def unpickle_plot(path: str, plot_type: str, interactive: bool = True) -> None:
             "Type should be 'sensor_population', 'fits', or 'delta_t'"
         )
 
-    os.chdir(path)
-    files = glob("*.dat*")
-    plot_name = files[0][:-4] + "-" + files[-1][:-4]
-
-    os.chdir(f"results/{plot_type}")
+    folder = os.path.join(os.path.abspath(path), "results", plot_type)
+    pattern = os.path.join(glob_escape(folder), f"{output_name(path)}*")
+    pickles = sorted(glob(f"{pattern}.pickle") + glob(f"{pattern}.pkl"))
+    if not pickles:
+        raise FileNotFoundError(
+            f"No pickled figure of the data in {path} found in {folder}"
+        )
 
     if interactive:
         matplotlib.use("QtAgg")
 
-    with open(f"{plot_name}.pickle", "rb") as file:
-        fig = pickle.load(file)
+    figures = []
+    for pickled in pickles:
+        with open(pickled, "rb") as file:
+            fig = pickle.load(file)
         fig.show()
+        figures.append(fig)
+    return figures
 
 
 def gaussian(x, amp, mu, sigma, bkg):
@@ -393,6 +401,206 @@ def file_rewrite_handling(file: str, rewrite: bool):
         pass
 
 
+def data_files(folder: str) -> list[str]:
+    """Return the '.dat' files of a folder, sorted by name.
+
+    Every function that names an output after the data files uses this
+    order, so that a reader finds the file a writer saved.
+
+    Parameters
+    ----------
+    folder : str
+        Folder with the '.dat' data files.
+
+    Returns
+    -------
+    list of str
+        Absolute paths of the data files.
+    """
+    folder = os.path.abspath(folder)
+    return sorted(
+        glob(os.path.join(glob_escape(folder), "*.dat")),
+        key=os.path.basename,
+    )
+
+
+def glob_escape(path: str) -> str:
+    """Escape the characters 'glob' reads as patterns in a folder name.
+
+    LinoSPAD2 board folders are named like '#33', and a data path can
+    hold '[' or ']' as well.
+    """
+    from glob import escape
+
+    return escape(path)
+
+
+def output_name(path: str) -> str:
+    """Return the name of the outputs made from the data in 'path'.
+
+    It is 'first-last': the names of the first and the last data file,
+    without the extension.
+
+    Parameters
+    ----------
+    path : str
+        Folder with the '.dat' data files.
+
+    Returns
+    -------
+    str
+        The output name.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the folder holds no '.dat' files.
+    """
+    files = data_files(path)
+    if not files:
+        raise FileNotFoundError(f"No '.dat' files found in {path}")
+    first = os.path.splitext(os.path.basename(files[0]))[0]
+    last = os.path.splitext(os.path.basename(files[-1]))[0]
+    return f"{first}-{last}"
+
+
+def full_sensor_output_name(
+    path: str, motherboard_number1: str, motherboard_number2: str
+) -> str:
+    """Return the name of the outputs made from two boards' data.
+
+    It is the name of the first data file of the first board and of the
+    last data file of the second board, without the extensions.
+
+    Parameters
+    ----------
+    path : str
+        Folder with one sub-folder per board.
+    motherboard_number1 : str
+        Sub-folder of the first board, for example '#33'.
+    motherboard_number2 : str
+        Sub-folder of the second board, for example '#21'.
+
+    Returns
+    -------
+    str
+        The output name.
+
+    Raises
+    ------
+    FileNotFoundError
+        If either board folder holds no '.dat' files.
+    """
+    files1 = data_files(os.path.join(path, motherboard_number1))
+    files2 = data_files(os.path.join(path, motherboard_number2))
+    if not files1:
+        raise FileNotFoundError(f"Data from {motherboard_number1} not found")
+    if not files2:
+        raise FileNotFoundError(f"Data from {motherboard_number2} not found")
+    first = os.path.splitext(os.path.basename(files1[0]))[0]
+    last = os.path.splitext(os.path.basename(files2[-1]))[0]
+    return f"{first}-{last}"
+
+
+def find_feather_file(
+    path: str,
+    ft_file: str | None = None,
+    full_sensor: bool = False,
+    motherboard_numbers: tuple[str, str] | None = None,
+) -> str:
+    """Return the '.feather' file with timestamp differences to read.
+
+    Parameters
+    ----------
+    path : str
+        Folder with the data files, or with one sub-folder per board
+        for full-sensor data.
+    ft_file : str, optional
+        A '.feather' file given by the caller. A relative name is looked
+        for in the current folder, then in 'path', then in
+        'path/delta_ts_data'.
+    full_sensor : bool, optional
+        Look for the output of a full-sensor run: one sub-folder per
+        board, the name made from both boards' files.
+    motherboard_numbers : tuple of str, optional
+        The two board sub-folders in the order the run was given them.
+        Without it both orders of the two '#' sub-folders are tried.
+
+    Returns
+    -------
+    str
+        Absolute path of the '.feather' file.
+
+    Raises
+    ------
+    FileNotFoundError
+        If no such file exists; the message lists the paths tried.
+    """
+    path = os.path.abspath(path)
+    if ft_file is not None:
+        candidates = [
+            os.path.abspath(ft_file),
+            os.path.join(path, ft_file),
+            os.path.join(path, "delta_ts_data", ft_file),
+        ]
+        if not ft_file.endswith(".feather"):
+            candidates += [f"{c}.feather" for c in candidates]
+    elif not full_sensor:
+        candidates = [
+            os.path.join(path, "delta_ts_data", f"{output_name(path)}.feather")
+        ]
+    else:
+        if motherboard_numbers is not None:
+            orders = [tuple(motherboard_numbers)]
+        else:
+            boards = sorted(
+                os.path.basename(folder)
+                for folder in glob(os.path.join(glob_escape(path), "#*"))
+                if os.path.isdir(folder)
+            )
+            if len(boards) != 2:
+                raise FileNotFoundError(
+                    f"Expected two board folders ('#..') in {path}, found "
+                    f"{boards}; give 'motherboard_numbers' or 'ft_file'"
+                )
+            orders = [(boards[0], boards[1]), (boards[1], boards[0])]
+        candidates = [
+            os.path.join(
+                path,
+                "delta_ts_data",
+                f"{full_sensor_output_name(path, *order)}.feather",
+            )
+            for order in orders
+        ]
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            return candidate
+    raise FileNotFoundError(
+        "No '.feather' file with timestamp differences found; tried "
+        + ", ".join(candidates)
+    )
+
+
+def results_folder(path: str, *parts: str) -> str:
+    """Create, if needed, and return a folder under 'path/results'.
+
+    Parameters
+    ----------
+    path : str
+        The data folder.
+    *parts : str
+        Sub-folders under 'results', for example 'fits'.
+
+    Returns
+    -------
+    str
+        Absolute path of the folder.
+    """
+    folder = os.path.join(os.path.abspath(path), "results", *parts)
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
 def error_propagation_division(x, sigma_x, y, sigma_y, rho_xy=0):
     """Calculate error propagation for division operation.
 
@@ -464,20 +672,19 @@ def combine_feather_files(path: str, return_data: bool = False):
         files found in the folder. Returned only if requested via the
         'return_data' parameter.
     """
-    os.chdir(path)
+    path = os.path.abspath(path)
+    combined = os.path.join(path, "combined.feather")
+    ft_files = [
+        file
+        for file in sorted(glob(os.path.join(glob_escape(path), "*.feather")))
+        if file != combined
+    ]
 
-    ft_files = glob("*.feather")
+    data_all = pd.concat(
+        [ft.read_feather(file) for file in ft_files], ignore_index=True
+    ) if ft_files else pd.DataFrame()
 
-    if "combined.feather" in ft_files:
-        ft_files.remove("combined.feather")
-
-    data_all = pd.DataFrame()
-
-    for file in ft_files:
-        data = ft.read_feather(file)
-        data_all = pd.concat((data_all, data), ignore_index=True)
-
-    data_all.to_feather("combined.feather")
+    data_all.to_feather(combined)
 
     if return_data:
         return data_all

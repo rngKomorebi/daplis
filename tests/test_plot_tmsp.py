@@ -70,7 +70,11 @@ class TestPlotScripts(unittest.TestCase):
         )
         self.assertTrue(
             os.path.exists(
-                "results/single pixel histograms/test_data_2212b.dat, pixel 15.png"
+                os.path.join(
+                    self.path,
+                    "results/single pixel histograms/"
+                    "test_data_2212b.dat, pixel 15.png",
+                )
             )
         )
 
@@ -127,7 +131,11 @@ class TestPlotScripts(unittest.TestCase):
         )
         self.assertTrue(
             os.path.isfile(
-                "results/sensor_population/test_data_2212b-test_data_2212b_rates.png"
+                os.path.join(
+                    self.path,
+                    "results/sensor_population/"
+                    "test_data_2212b-test_data_2212b_rates.png",
+                )
             )
         )
 
@@ -146,7 +154,11 @@ class TestPlotScripts(unittest.TestCase):
         )
         self.assertTrue(
             os.path.isfile(
-                "results/sensor_population/test_data_2212b-test_data_2212b_rates.pickle"
+                os.path.join(
+                    self.path,
+                    "results/sensor_population/"
+                    "test_data_2212b-test_data_2212b_rates.pickle",
+                )
             )
         )
 
@@ -259,17 +271,19 @@ class TestPlotScripts(unittest.TestCase):
         )
         self.assertTrue(
             os.path.isfile(
-                "results/sensor_population/"
-                "test_data_2212b_rates_single_file.png"
+                os.path.join(
+                    self.path,
+                    "results/sensor_population/"
+                    "test_data_2212b_rates_single_file.png",
+                )
             )
         )
-        self.assertTrue(
-            os.path.isfile("senpop_data/test_data_2212b_senpop.npy")
+        npy_file = os.path.join(
+            self.path, "senpop_data/test_data_2212b_senpop.npy"
         )
+        self.assertTrue(os.path.isfile(npy_file))
 
-        saved = np.load(
-            "senpop_data/test_data_2212b_senpop.npy", allow_pickle=True
-        ).item()
+        saved = np.load(npy_file, allow_pickle=True).item()
         self.assertEqual(saved["metadata"]["max_files"], 1)
         self.assertEqual(saved["metadata"]["number_of_files"], 1)
 

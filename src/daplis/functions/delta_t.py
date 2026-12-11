@@ -197,7 +197,10 @@ def _remove_numbered_feather_files(folder: str, name: str) -> None:
 
 
 def _combine_intermediate_feather_files(
-    path: str, skip_data: bool = False, out_file_name: str = None
+    path: str,
+    skip_data: bool = False,
+    out_file_name: str = None,
+    folder: str = "delta_ts_data",
 ):
     """Combine intermediate '.feather' files into one.
 
@@ -221,6 +224,9 @@ def _combine_intermediate_feather_files(
         itself, e.g., when data from two motherboards are in separate
         folders. The default is None, in which case the name is
         reconstructed from the '.dat' files found in the path.
+    folder : str, optional
+        Sub-folder of 'path' the numbered files are in, and the combined
+        file is written to. The default is 'delta_ts_data'.
 
     Raises
     ------
@@ -228,34 +234,25 @@ def _combine_intermediate_feather_files(
         Raised when the folder "delta_ts_data", where timestamp
         differences are saved, cannot be found in the path.
     """
-    os.chdir(path)
+    path = os.path.abspath(path)
 
     if out_file_name is not None:
         feather_file_name = out_file_name
         combined_feather_file_name = out_file_name
-    elif not skip_data:
-        files_all = sorted(glob.glob("*.dat*"))
-        if files_all != []:
-            feather_file_name = files_all[0][:-4] + "-" + files_all[-1][:-4]
-            combined_feather_file_name = feather_file_name
-        else:
-            feather_file_name = ""
-            combined_feather_file_name = "combined"
+    elif not skip_data and utils.data_files(path):
+        feather_file_name = utils.output_name(path)
+        combined_feather_file_name = feather_file_name
     else:
         feather_file_name = ""
         combined_feather_file_name = "combined"
 
-    try:
-        os.chdir("delta_ts_data")
-    except FileNotFoundError as exc:
+    delta_ts_folder = os.path.join(path, folder)
+    if not os.path.isdir(delta_ts_folder):
         raise FileNotFoundError(
             "Folder with saved timestamp differences was not found"
-        ) from exc
+        )
 
-    feather_files = [
-        os.path.basename(file)
-        for file in _numbered_feather_files(os.getcwd(), feather_file_name)
-    ]
+    feather_files = _numbered_feather_files(delta_ts_folder, feather_file_name)
 
     if not feather_files:
         return
@@ -280,7 +277,10 @@ def _combine_intermediate_feather_files(
     # Stream the numbered files into the combined one: only one of them
     # is held in memory at a time, so the combined data can be much
     # larger than the available memory
-    with pa.OSFile(f"{combined_feather_file_name}.feather", "wb") as sink:
+    combined_file = os.path.join(
+        delta_ts_folder, f"{combined_feather_file_name}.feather"
+    )
+    with pa.OSFile(combined_file, "wb") as sink:
         with pa.ipc.new_file(sink, schema, options=write_options) as writer:
             for ft_file in feather_files:
                 data = ft.read_table(ft_file)
@@ -314,6 +314,124 @@ def _combine_intermediate_feather_files(
 
     for ft_file in feather_files:
         os.remove(ft_file)
+
+
+def _pixel_coordinates(firmware_version: str) -> np.ndarray:
+    """Return the TDC-by-position table of pixel numbers of a firmware.
+
+    Rows are the TDCs and columns the pixels connected to each of them.
+    """
+    if firmware_version == "2212s":
+        return np.arange(256).reshape(4, 64).T
+    if firmware_version == "2212b":
+        return np.arange(256).reshape(64, 4)
+    raise ValueError(
+        f"Firmware version {firmware_version!r} is not recognized; "
+        "use '2212s' or '2212b'."
+    )
+
+
+def _single_board_calibration(
+    daughterboard_number: str,
+    motherboard_number: str,
+    firmware_version: str,
+    include_offset: bool,
+):
+    """Load a board's TDC calibration and, if asked, its pixel offsets.
+
+    Returns
+    -------
+    tuple
+        The calibration matrix and the offset array, or None in place of
+        the offsets when 'include_offset' is False.
+    """
+    path_calibration_data = os.path.join(
+        os.path.dirname(os.path.realpath(__file__)),
+        "..",
+        "params",
+        "calibration_data",
+    )
+    try:
+        loaded = cb.load_calibration_data(
+            path_calibration_data,
+            daughterboard_number,
+            motherboard_number,
+            firmware_version,
+            include_offset,
+        )
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(
+            "No .csv file with the calibration data was found. "
+            "Check the path or run the calibration."
+        ) from exc
+    if include_offset:
+        return loaded
+    return loaded, None
+
+
+def _select_pixel_timestamps(
+    data_pixels: np.ndarray,
+    data_timestamps: np.ndarray,
+    pixels_to_collect: list,
+    pixel_coordinates: np.ndarray,
+    timestamps: int,
+    cycle_step: float,
+    calibration=None,
+) -> dict:
+    """Cut out the timestamps of the given pixels, in ps on one timeline.
+
+    Every cycle is moved by 'cycle_step' past the previous one, so that
+    the cycles of a file follow each other in time. The step should be
+    longer than a cycle by at least the coincidence window, so that a
+    photon at the end of one cycle is never paired with one at the start
+    of the next: the cycles were not recorded back to back.
+
+    Parameters
+    ----------
+    data_pixels, data_timestamps : numpy.ndarray
+        The unpacked data of one file.
+    pixels_to_collect : list
+        Pixel numbers to cut out.
+    pixel_coordinates : numpy.ndarray
+        TDC-by-position table of pixel numbers (see _pixel_coordinates).
+    timestamps : int
+        Timestamps per TDC per cycle.
+    cycle_step : float
+        Distance between the starts of two cycles, in ps.
+    calibration : tuple, optional
+        Calibration matrix and offset array (or None) from
+        _single_board_calibration; without it the TDC codes are turned
+        into ps with the average bin width.
+
+    Returns
+    -------
+    dict
+        Timestamps of each pixel, keyed by the pixel number as a string.
+    """
+    number_of_cycles = len(data_timestamps.flatten()) // 64 // timestamps
+    offsets = np.repeat(
+        np.arange(number_of_cycles, dtype=np.int64) * int(cycle_step),
+        timestamps,
+    )
+
+    selected = {}
+    for pix in pixels_to_collect:
+        tdc, pix_c = np.argwhere(pixel_coordinates == pix)[0]
+        pix_mask = (data_pixels[tdc] == pix_c) & (data_timestamps[tdc] >= 0)
+        data_cut = data_timestamps[tdc][pix_mask]
+
+        if calibration is None:
+            data_cut = data_cut * 2500 / 140
+        else:
+            calibration_matrix, offset_array = calibration
+            data_cut = (data_cut - data_cut % 140) * 2500 / 140 + (
+                calibration_matrix[pix, (data_cut % 140)]
+            )
+            if offset_array is not None:
+                data_cut = data_cut + offset_array[pix]
+
+        selected[f"{pix}"] = data_cut + offsets[pix_mask]
+    return selected
 
 
 def calculate_and_save_timestamp_differences(
@@ -404,15 +522,11 @@ def calculate_and_save_timestamp_differences(
         raise TypeError("'daughterboard_number' should be string")
 
     path = os.path.abspath(path)
-    os.chdir(path)
 
     # Handle the input list
     pixels = utils.pixel_list_transform(pixels)
-    files_all = glob.glob("*.dat")
-
-    files_all = sorted(files_all)
-
-    out_file_name = files_all[0][:-4] + "-" + files_all[-1][:-4]
+    files_all = utils.data_files(path)
+    out_file_name = utils.output_name(path)
 
     # Check if the feather file exists and if it should be rewrited
     feather_file = os.path.join(
@@ -426,9 +540,6 @@ def calculate_and_save_timestamp_differences(
     delta_ts_path = os.path.join(path, "delta_ts_data")
     _remove_numbered_feather_files(delta_ts_path, out_file_name)
 
-    # Go back to the folder with '.dat' files
-    os.chdir(path)
-
     # Collect the data for the required pixels
     print(
         "\n> > > Collecting data for delta t plot for the requested "
@@ -437,15 +548,7 @@ def calculate_and_save_timestamp_differences(
     # Define matrix of pixel coordinates, where rows are numbers of TDCs
     # and columns are the pixels that connected to these TDCs
 
-    if firmware_version == "2212s":
-        pixel_coordinates = np.arange(256).reshape(4, 64).T
-    elif firmware_version == "2212b":
-        pixel_coordinates = np.arange(256).reshape(64, 4)
-    else:
-        raise ValueError(
-            f"Firmware version {firmware_version!r} is not recognized; "
-            "use '2212s' or '2212b'."
-        )
+    pixel_coordinates = _pixel_coordinates(firmware_version)
 
     # Correct pixel addressing for motherboard on side '23'
     if correct_pix_address:
@@ -460,11 +563,21 @@ def calculate_and_save_timestamp_differences(
             pixels[0] = [pix for pix in pixels[0] if pix not in mask]
             pixels[1] = [pix for pix in pixels[1] if pix not in mask]
 
+    calibration = None
+    if apply_calibration:
+        calibration = _single_board_calibration(
+            daughterboard_number,
+            motherboard_number,
+            firmware_version,
+            include_offset,
+        )
+    # A pixel can appear in many pairs (e.g. 255 against all the rest);
+    # its timestamps are cut out once
+    pixels_to_collect = sorted({x for sublist in pixels for x in sublist})
+
     for file_index, file in enumerate(
         tqdm(files_all, desc="Collecting data")
     ):
-
-        # Unpack data for the requested pixels into dictionary
         if not absolute_timestamps:
             data_pixels, data_timestamps = f_up.unpack_binary_data(
                 file,
@@ -484,88 +597,24 @@ def calculate_and_save_timestamp_differences(
                 )
             )
 
-        # If cycle_length is not given manually, estimate from the data
+        # If cycle_length is not given, take it from the first file
+        # that holds any photon
         if cycle_length is None:
-            cycle_length = np.max(data_timestamps * 2500 / 140).astype(int)
+            valid = data_timestamps[data_timestamps >= 0]
+            if valid.size == 0:
+                print(f"\nNo photons in {os.path.basename(file)}, skipped")
+                continue
+            cycle_length = int(np.max(valid) * 2500 / 140)
 
-        # Offset timestamps by cycles (e.g. +4 ms to each next cycle)
-        number_of_cycles = len(data_timestamps.flatten()) / 64 / timestamps
-        offsets = np.repeat(
-            np.arange(number_of_cycles, dtype=np.int64) * int(cycle_length),
+        data_selected_pixels = _select_pixel_timestamps(
+            data_pixels,
+            data_timestamps,
+            pixels_to_collect,
+            pixel_coordinates,
             timestamps,
+            cycle_length + 2 * delta_window,
+            calibration,
         )
-
-        data_selected_pixels = {}
-
-        if apply_calibration is False:
-
-            for i in [x for sublist in pixels for x in sublist]:
-
-                tdc, pix = np.argwhere(pixel_coordinates == i)[0]
-                mask = (data_pixels[tdc] == pix) & (data_timestamps[tdc] >= 0)
-                ind = np.nonzero(mask)[0]
-                data_cut = data_timestamps[tdc][ind]
-                data_cut = data_cut * 2500 / 140
-                data_cut += offsets[mask]
-
-                data_selected_pixels[f"{i}"] = data_cut
-        else:
-            # Path to the calibration data
-            path_calibration_data = os.path.join(
-                os.path.dirname(os.path.realpath(__file__)),
-                "..",
-                "params",
-                "calibration_data",
-            )
-
-            # Include the offset calibration or not
-            try:
-                if include_offset:
-                    calibration_matrix, offset_array = (
-                        cb.load_calibration_data(
-                            path_calibration_data,
-                            daughterboard_number,
-                            motherboard_number,
-                            firmware_version,
-                            include_offset,
-                        )
-                    )
-                else:
-                    calibration_matrix = cb.load_calibration_data(
-                        path_calibration_data,
-                        daughterboard_number,
-                        motherboard_number,
-                        firmware_version,
-                        include_offset,
-                    )
-            except FileNotFoundError as exc:
-                raise FileNotFoundError(
-                    "No .csv file with the calibration data was found. "
-                    "Check the path or run the calibration."
-                ) from exc
-
-            for i in [x for sublist in pixels for x in sublist]:
-                # Transform pixel number to TDC number and pixel coordinates in
-                # that TDC (from 0 to 3)
-                tdc, pix = np.argwhere(pixel_coordinates == i)[0]
-                mask = (data_pixels[tdc] == pix) & (data_timestamps[tdc] >= 0)
-                ind = np.nonzero(mask)[0]
-                data_cut = data_timestamps[tdc][ind]
-
-                if include_offset:
-                    data_cut = (
-                        (data_cut - data_cut % 140) * 2500 / 140
-                        + calibration_matrix[i, (data_cut % 140)]
-                        + offset_array[i]
-                    )
-                else:
-                    data_cut = (
-                        data_cut - data_cut % 140
-                    ) * 2500 / 140 + calibration_matrix[i, (data_cut % 140)]
-
-                data_cut += offsets[mask]
-
-                data_selected_pixels[f"{i}"] = data_cut
 
         delta_ts = cd.calculate_differences(
             data_selected_pixels, pixels, delta_window, cycle_length
@@ -693,7 +742,6 @@ def calculate_and_save_timestamp_differences_1v1(
         raise TypeError("'daughterboard_number' should be string")
 
     path = os.path.abspath(path)
-    os.chdir(path)
 
     # Handle the input list
     # A flat list of pixel numbers means "all combinations" and cannot
@@ -716,11 +764,8 @@ def calculate_and_save_timestamp_differences_1v1(
             "pixels_left and pixels_right must have the same length for 1v1."
         )
 
-    files_all = glob.glob("*.dat")
-
-    files_all = sorted(files_all)
-
-    out_file_name = files_all[0][:-4] + "-" + files_all[-1][:-4]
+    files_all = utils.data_files(path)
+    out_file_name = utils.output_name(path)
 
     # Check if the feather file exists and if it should be rewrited
     feather_file = os.path.join(
@@ -734,9 +779,6 @@ def calculate_and_save_timestamp_differences_1v1(
     delta_ts_path = os.path.join(path, "delta_ts_data")
     _remove_numbered_feather_files(delta_ts_path, out_file_name)
 
-    # Go back to the folder with '.dat' files
-    os.chdir(path)
-
     # Collect the data for the required pixels
     print(
         "\n> > > Collecting data for delta t plot for the requested "
@@ -744,15 +786,7 @@ def calculate_and_save_timestamp_differences_1v1(
     )
     # Define matrix of pixel coordinates, where rows are numbers of TDCs
     # and columns are the pixels that connected to these TDCs
-    if firmware_version == "2212s":
-        pixel_coordinates = np.arange(256).reshape(4, 64).T
-    elif firmware_version == "2212b":
-        pixel_coordinates = np.arange(256).reshape(64, 4)
-    else:
-        raise ValueError(
-            f"Firmware version {firmware_version!r} is not recognized; "
-            "use '2212s' or '2212b'."
-        )
+    pixel_coordinates = _pixel_coordinates(firmware_version)
 
     # Correct pixel addressing for motherboard on side '23'
     if correct_pix_address:
@@ -780,11 +814,21 @@ def calculate_and_save_timestamp_differences_1v1(
             )
         pixels = [[q for q, _ in kept], [w for _, w in kept]]
 
+    calibration = None
+    if apply_calibration:
+        calibration = _single_board_calibration(
+            daughterboard_number,
+            motherboard_number,
+            firmware_version,
+            include_offset,
+        )
+    # A pixel can appear in many pairs (e.g. 255 against all the rest);
+    # its timestamps are cut out once
+    pixels_to_collect = sorted({x for sublist in pixels for x in sublist})
+
     for file_index, file in enumerate(
         tqdm(files_all, desc="Collecting data")
     ):
-
-        # Unpack data for the requested pixels into dictionary
         if not absolute_timestamps:
             data_pixels, data_timestamps = f_up.unpack_binary_data(
                 file,
@@ -804,93 +848,24 @@ def calculate_and_save_timestamp_differences_1v1(
                 )
             )
 
-        # If cycle_length is not given manually, estimate from the data
+        # If cycle_length is not given, take it from the first file
+        # that holds any photon
         if cycle_length is None:
-            cycle_length = np.max(data_timestamps * 2500 / 140).astype(int)
+            valid = data_timestamps[data_timestamps >= 0]
+            if valid.size == 0:
+                print(f"\nNo photons in {os.path.basename(file)}, skipped")
+                continue
+            cycle_length = int(np.max(valid) * 2500 / 140)
 
-        # Offset timestamps by cycles (e.g. +4 ms to each next cycle)
-        number_of_cycles = len(data_timestamps.flatten()) / 64 / timestamps
-        offsets = np.repeat(
-            np.arange(number_of_cycles, dtype=np.int64) * int(cycle_length),
+        data_selected_pixels = _select_pixel_timestamps(
+            data_pixels,
+            data_timestamps,
+            pixels_to_collect,
+            pixel_coordinates,
             timestamps,
+            cycle_length + 2 * delta_window,
+            calibration,
         )
-
-        data_selected_pixels = {}
-
-        # A pixel can appear in many pairs (e.g. 255 against all the
-        # rest); its timestamps are cut out once
-        pixels_to_collect = sorted({x for sublist in pixels for x in sublist})
-
-        if apply_calibration is False:
-
-            for pix in pixels_to_collect:
-
-                tdc, pix_c = np.argwhere(pixel_coordinates == pix)[0]
-                pix_mask = (data_pixels[tdc] == pix_c) & (
-                    data_timestamps[tdc] >= 0
-                )
-                ind = np.nonzero(pix_mask)[0]
-                data_cut = data_timestamps[tdc][ind]
-                data_cut = data_cut * 2500 / 140
-                data_cut += offsets[pix_mask]
-
-                data_selected_pixels[f"{pix}"] = data_cut
-        else:
-            # Path to the calibration data
-            path_calibration_data = os.path.join(
-                os.path.dirname(os.path.realpath(__file__)),
-                "..",
-                "params",
-                "calibration_data",
-            )
-
-            try:
-                if include_offset:
-                    calibration_matrix, offset_array = (
-                        cb.load_calibration_data(
-                            path_calibration_data,
-                            daughterboard_number,
-                            motherboard_number,
-                            firmware_version,
-                            include_offset,
-                        )
-                    )
-                else:
-                    calibration_matrix = cb.load_calibration_data(
-                        path_calibration_data,
-                        daughterboard_number,
-                        motherboard_number,
-                        firmware_version,
-                        include_offset,
-                    )
-            except FileNotFoundError as exc:
-                raise FileNotFoundError(
-                    "No .csv file with the calibration data was found. "
-                    "Check the path or run the calibration."
-                ) from exc
-
-            for pix in pixels_to_collect:
-                tdc, pix_c = np.argwhere(pixel_coordinates == pix)[0]
-                pix_mask = (data_pixels[tdc] == pix_c) & (
-                    data_timestamps[tdc] >= 0
-                )
-                ind = np.nonzero(pix_mask)[0]
-                data_cut = data_timestamps[tdc][ind]
-
-                if include_offset:
-                    data_cut = (
-                        (data_cut - data_cut % 140) * 2500 / 140
-                        + calibration_matrix[pix, (data_cut % 140)]
-                        + offset_array[pix]
-                    )
-                else:
-                    data_cut = (
-                        data_cut - data_cut % 140
-                    ) * 2500 / 140 + calibration_matrix[pix, (data_cut % 140)]
-
-                data_cut += offsets[pix_mask]
-
-                data_selected_pixels[f"{pix}"] = data_cut
 
         delta_ts = cd.calculate_differences_1v1(
             data_selected_pixels, pixels, delta_window, cycle_length
@@ -2167,7 +2142,12 @@ def _resolve_timestamps(files1, files2, timestamps):
     )
 
 
-def _peak_shape(differences, window, bin_ps: float = _PEAK_BIN_PS):
+def _peak_shape(
+    differences,
+    window,
+    bin_ps: float = _PEAK_BIN_PS,
+    with_background: bool = False,
+):
     """Where a narrow peak sits, how wide it is, and how much it stands out.
 
     At the true board-to-board offset the timestamp differences pile up
@@ -2197,6 +2177,9 @@ def _peak_shape(differences, window, bin_ps: float = _PEAK_BIN_PS):
     bin_ps : float, optional
         Bin width (ps). The default is 100 ps, of the order of the
         width of a LinoSPAD2 coincidence peak.
+    with_background : bool, optional
+        Also return the background level, see below. The default is
+        False.
 
     Returns
     -------
@@ -2212,9 +2195,14 @@ def _peak_shape(differences, window, bin_ps: float = _PEAK_BIN_PS):
     in_peak : float
         Differences in the peak with the accidentals under it taken
         off, which is what the peak is worth as a measurement.
+    background : tuple of float
+        Only with 'with_background': the median bin, which the
+        significance is measured from, and the mean of the bins away
+        from the peak, which is the Poisson mean of the accidentals.
     """
     if differences.size == 0:
-        return float("nan"), float("nan"), 0.0, 0, 0.0
+        empty = (float("nan"), float("nan"), 0.0, 0, 0.0)
+        return empty + ((0.0, 0.0),) if with_background else empty
 
     bins = int(max(round(2.0 * window / bin_ps), 8))
     histogram, edges = np.histogram(
@@ -2227,6 +2215,11 @@ def _peak_shape(differences, window, bin_ps: float = _PEAK_BIN_PS):
         (histogram[highest] - background) / np.sqrt(max(background, 1.0))
     )
     height = int(histogram[highest])
+    away = np.ones(histogram.size, dtype=bool)
+    away[max(highest - 5, 0) : highest + 6] = False
+    mean_away = (
+        float(histogram[away].mean()) if away.any() else background
+    )
 
     # A first guess at the width, from how many bins the peak spans at
     # half its height. Starting the averaging window from a guess of
@@ -2287,7 +2280,62 @@ def _peak_shape(differences, window, bin_ps: float = _PEAK_BIN_PS):
         else:
             break
 
+    if with_background:
+        return (
+            position,
+            sigma,
+            significance,
+            height,
+            in_peak,
+            (background, mean_away),
+        )
     return position, sigma, significance, height, in_peak
+
+
+def _significance_needed_poisson(
+    median: float,
+    mean: float,
+    bins: int,
+    tests: int = 1,
+    false_alarm=_PEAK_FALSE_ALARM,
+) -> float:
+    """Significance the tallest bin must reach, from the Poisson tail.
+
+    '_significance_needed' takes the Gaussian tail, which is right only
+    when the bins hold many counts. With one to five counts per bin the
+    Poisson tail is much heavier, and the Gaussian threshold lets about
+    ten times as many noise spikes through as it should. Here the
+    height the tallest of 'bins' bins of Poisson background reaches
+    with probability 'false_alarm / tests' is found exactly, and turned
+    into the same statistic '_peak_shape' reports, (height - median) /
+    sqrt(median), so the two can be compared directly.
+
+    Parameters
+    ----------
+    median : float
+        Median bin, which the statistic is measured from.
+    mean : float
+        Mean of the background bins, the Poisson mean.
+    bins : int
+        Number of bins the peak is looked for in.
+    tests : int, optional
+        How many candidate offsets the search may test in all; each is
+        a chance to fire on noise. The default is 1.
+    false_alarm : float, optional
+        Probability the whole search is allowed to fire on background
+        alone. The default is 1e-3.
+
+    Returns
+    -------
+    float
+        Significance the tallest bin must reach.
+    """
+    from scipy.stats import poisson
+
+    per_bin = false_alarm / max(int(bins), 1) / max(int(tests), 1)
+    # smallest height h with P(X >= h) <= per_bin
+    height = float(poisson.isf(per_bin, max(mean, 1e-9))) + 1.0
+    return (height - median) / np.sqrt(max(median, 1.0))
 
 
 def _acquisition_segments(
@@ -2436,6 +2484,55 @@ def _acquisition_segments(
         segments.sort(key=lambda part: int(first_ticks[part[0]]))
 
     return segments, np.array(sorted(left_out), dtype=np.int64)
+
+
+class _DarkStretchError(RuntimeError):
+    """A stretch of the run holds no photon in the requested pixels."""
+
+
+def _pair_segments(segments1, mtimes1, segments2, mtimes2):
+    """Pair the stretches of two boards by the time their files were written.
+
+    Each board's counter starts from its own origin, so the ticks of one
+    board say nothing about when a stretch of the other was recorded.
+    The file times do: both boards write to the same computer. Each
+    stretch of the first board is paired with the stretch of the second
+    whose files were written over the most overlapping time span. When
+    the file times cannot tell (for example all files were copied at
+    once), the stretches are paired in the order they come in.
+
+    Parameters
+    ----------
+    segments1, segments2 : list of numpy.ndarray
+        File indices of each stretch of the two boards.
+    mtimes1, mtimes2 : numpy.ndarray
+        Modification time of every file of the two boards (s).
+
+    Returns
+    -------
+    list of tuple
+        Pairs (stretch of board 1, stretch of board 2), in the order of
+        the first board's stretches.
+    """
+    spans1 = [(mtimes1[s].min(), mtimes1[s].max()) for s in segments1]
+    spans2 = [(mtimes2[s].min(), mtimes2[s].max()) for s in segments2]
+    pairs = []
+    taken = set()
+    for number, (start1, end1) in enumerate(spans1):
+        best, best_overlap = None, -_FILE_TIME_SLACK_S
+        for other, (start2, end2) in enumerate(spans2):
+            if other in taken:
+                continue
+            overlap = min(end1, end2) - max(start1, start2)
+            # strictly better only, so equal overlaps keep the order
+            if overlap > best_overlap or (
+                best is None and overlap >= best_overlap
+            ):
+                best, best_overlap = other, overlap
+        if best is not None:
+            taken.add(best)
+            pairs.append((segments1[number], segments2[best]))
+    return pairs
 
 
 def _name_blocks(files):
@@ -2735,14 +2832,7 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
 
     # Define matrix of pixel coordinates, where rows are numbers of TDCs
     # and columns are the pixels that connected to these TDCs
-    if firmware_version == "2212s":
-        pixel_coordinates = np.arange(256).reshape(4, 64).T
-    elif firmware_version == "2212b":
-        pixel_coordinates = np.arange(256).reshape(64, 4)
-    else:
-        raise ValueError(
-            "'firmware_version' is not recognized, use '2212s' or '2212b'"
-        )
+    pixel_coordinates = _pixel_coordinates(firmware_version)
 
     # Collect data files from both boards. The file names carry a
     # counter the GUI restarts, so sorting by name is not the same as
@@ -2750,39 +2840,29 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
     # the run are worked out from the absolute timestamps rather than
     # from the order the files come in. Sorting by name is kept because
     # the '.feather' name is reconstructed from it by the fit functions.
-    files_all1 = sorted(
-        glob.glob(os.path.join(path, motherboard_number1, "*.dat*")),
-        key=os.path.basename,
+    files_all1 = utils.data_files(os.path.join(path, motherboard_number1))
+    files_all2 = utils.data_files(os.path.join(path, motherboard_number2))
+    out_file_name = utils.full_sensor_output_name(
+        path, motherboard_number1, motherboard_number2
     )
-    files_all2 = sorted(
-        glob.glob(os.path.join(path, motherboard_number2, "*.dat*")),
-        key=os.path.basename,
-    )
-    if not files_all1:
-        raise FileNotFoundError(f"Data from {motherboard_number1} not found")
-    if not files_all2:
-        raise FileNotFoundError(f"Data from {motherboard_number2} not found")
 
     timestamps = _resolve_timestamps(files_all1, files_all2, timestamps)
 
-    out_file_name = (
-        os.path.basename(files_all1[0])[:-4]
-        + "-"
-        + os.path.basename(files_all2[-1])[:-4]
-    )
-
-    # Check if '.feather' file with timestamps differences already exists
+    # An existing result is kept until this run has made a new one: it
+    # is replaced only when the numbered files are combined at the end,
+    # so a run that fails on the way leaves it as it was
     feather_file = os.path.join(
         path, "delta_ts_data", f"{out_file_name}.feather"
     )
-    utils.file_rewrite_handling(feather_file, rewrite)
-
-    # Numbered '.feather' files are intermediate steps that a finished
-    # run combines and removes; any left over belong to an aborted run
-    # of the same data and would show up as duplicates
-    _remove_numbered_feather_files(
-        os.path.join(path, "delta_ts_data"), out_file_name
-    )
+    if os.path.isfile(feather_file):
+        if not rewrite:
+            raise FileExistsError(
+                f"{feather_file} already exists and 'rewrite' is False."
+            )
+        print(
+            f"\n! ! ! {out_file_name}.feather already exists and will be "
+            "replaced once this run has finished ! ! !\n"
+        )
 
     # Normalize pixel input: accept [p1, p2] or [[p1a, ...], [p2a, ...]]
     if isinstance(pixels[0], list):
@@ -2791,6 +2871,30 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
     else:
         pixels_left = [pixels[0]]
         pixels_right = [pixels[1]]
+
+    # A wrong pixel number would only fail deep in the run, or not at all
+    def _is_pixel(value):
+        return isinstance(value, (int, np.integer)) and not isinstance(
+            value, bool
+        )
+
+    bad_left = [p for p in pixels_left if not _is_pixel(p) or not 0 <= p < 256]
+    bad_right = [
+        p for p in pixels_right if not _is_pixel(p) or not 256 <= p < 512
+    ]
+    if bad_left or bad_right:
+        raise ValueError(
+            "Pixels of the left half should be 0..255 and pixels of the "
+            f"right half 256..511; got {bad_left} on the left and "
+            f"{bad_right} on the right."
+        )
+
+    # Numbered '.feather' files are intermediate steps that a finished
+    # run combines and removes; any left over belong to an aborted run
+    # of the same data and would show up as duplicates
+    _remove_numbered_feather_files(
+        os.path.join(path, "delta_ts_data"), out_file_name
+    )
 
     # Second-board raw pixel for each requested full-sensor right pixel
     pix_right_remapped = {
@@ -2956,17 +3060,19 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
             f"timeline was found on {empty}."
         )
 
-    # The acquisitions are restarted on both boards at once, so the
-    # stretches go together in order. Their lengths are compared as a
-    # check, since a stretch of one board paired with the wrong stretch
-    # of the other would simply find no coincidences.
-    if len(segments1) != len(segments2):
+    # The two boards' counters have different origins, so their
+    # stretches are paired by the time their files were written, which
+    # both boards share. Their lengths are compared as a check, since a
+    # stretch of one board paired with the wrong stretch of the other
+    # would simply find no coincidences.
+    segment_pairs = _pair_segments(segments1, mtimes1, segments2, mtimes2)
+    if len(segment_pairs) < max(len(segments1), len(segments2)):
         print(
             f"\nWarning: {motherboard_number1} has {len(segments1)} "
             f"stretch(es) and {motherboard_number2} has {len(segments2)}; "
-            "pairing them in order and leaving the surplus out."
+            f"{len(segment_pairs)} pair(s) were matched by the time their "
+            "files were written, and the rest are left out."
         )
-    segment_pairs = list(zip(segments1, segments2))
     for number, (part1, part2) in enumerate(segment_pairs):
         span1 = (
             float(last_ticks1[part1[-1]] - first_ticks1[part1[0]])
@@ -2998,16 +3104,18 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
         for pix_right in pixels_right
     }
 
-    # The tolerances the offset search is tried at, tightest first
+    # The tolerances the offset search is tried at, tightest first. With
+    # 'centre_on_peak' the saved window is centred on the peak, so the
+    # search may look further out than 'delta_window'; without it the
+    # differences are saved around the located offset, and a peak
+    # further out than 'delta_window' would not be in them.
+    cap = np.inf if centre_on_peak else float(delta_window)
     if scan_window is None:
         rungs = sorted(
-            {
-                min(float(window), float(delta_window))
-                for window in _SEARCH_WINDOW_LADDER
-            }
+            {min(float(window), cap) for window in _SEARCH_WINDOW_LADDER}
         )
     else:
-        rungs = [min(float(scan_window), float(delta_window))]
+        rungs = [min(float(scan_window), cap)]
 
     def locate_segment(files1, ticks1, ends1, files2, ticks2, ends2):
         """Find the board-to-board offset of one stretch of the run.
@@ -3188,7 +3296,7 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
                     if not photons_left
                     else motherboard_number2
                 )
-                raise RuntimeError(
+                raise _DarkStretchError(
                     "No photons in the requested pixels of "
                     f"{dark} over the first {pooled} file(s)."
                 )
@@ -3352,7 +3460,7 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
                 # more bins there are, and a flat 5 sigma is therefore a
                 # different test at every window width.
                 searched_bins = max(round(2.0 * window / peak_bin_ps), 8)
-                needed = _significance_needed(searched_bins)
+                tests_in_search = len(rungs) * max(int(offset_candidates), 1)
                 looked_at = 0
                 for best in np.argsort(significance)[::-1][
                     : max(int(offset_candidates), 1)
@@ -3370,6 +3478,7 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
                         stands_out,
                         peak_height,
                         peak_counts,
+                        (median_bin, mean_bin),
                     ) = _peak_shape(
                         _gather_within_window(
                             left_pool,
@@ -3380,6 +3489,20 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
                         ),
                         window,
                         peak_bin_ps,
+                        with_background=True,
+                    )
+                    # The Gaussian threshold, and above it the exact
+                    # Poisson one, which matters at low counts per bin
+                    needed = max(
+                        _significance_needed(
+                            searched_bins * tests_in_search
+                        ),
+                        _significance_needed_poisson(
+                            median_bin,
+                            mean_bin,
+                            searched_bins,
+                            tests_in_search,
+                        ),
                     )
                     print(
                         f"    N={lag_low + best}: {counts[best]} pairs "
@@ -3824,6 +3947,7 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
 
     # Locate every stretch first, and only then decide which to save
     located = []
+    dark_error = None
     for number, (part1, part2) in enumerate(segment_pairs):
         if len(segment_pairs) > 1:
             print(
@@ -3831,16 +3955,25 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
                 f"{part1.size} files of {motherboard_number1} and "
                 f"{part2.size} of {motherboard_number2} < < <"
             )
-        located.append(
-            locate_segment(
-                [files_all1[i] for i in part1],
-                first_ticks1[part1],
-                last_ticks1[part1],
-                [files_all2[i] for i in part2],
-                first_ticks2[part2],
-                last_ticks2[part2],
+        try:
+            located.append(
+                locate_segment(
+                    [files_all1[i] for i in part1],
+                    first_ticks1[part1],
+                    last_ticks1[part1],
+                    [files_all2[i] for i in part2],
+                    first_ticks2[part2],
+                    last_ticks2[part2],
+                )
             )
-        )
+        except _DarkStretchError as exc:
+            # one dark stretch does not spoil the others; with nothing
+            # else to save, the reason is the most useful error to give
+            if len(segment_pairs) == 1:
+                raise
+            print(f"    {exc}")
+            dark_error = exc
+            located.append(None)
         if located[-1] is None:
             print(
                 f"    stretch {number + 1} gave no offset and is left out "
@@ -3900,18 +4033,20 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
         segment_results.append(outcome)
 
     if not segment_results:
+        if dark_error is not None and all(
+            found is None for found in located
+        ):
+            raise RuntimeError(
+                "No stretch of the run yielded a board-to-board offset; "
+                f"the last one said: {dark_error}"
+            ) from dark_error
         raise RuntimeError(
             "No stretch of the run yielded a board-to-board offset, so no "
             "timestamp differences could be calculated."
         )
 
-    # Combine the numbered feather files into a single one; the helper
-    # changes the working directory, so restore it afterwards
-    cwd = os.getcwd()
-    try:
-        _combine_intermediate_feather_files(path, out_file_name=out_file_name)
-    finally:
-        os.chdir(cwd)
+    # Combine the numbered feather files into a single one
+    _combine_intermediate_feather_files(path, out_file_name=out_file_name)
 
     if os.path.isfile(feather_file):
         print(
@@ -3966,6 +4101,176 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
     return summary
 
 
+def _histogram_edges(range_left, range_right, multiplier):
+    """Histogram edges for timestamp differences, centred on the TDC grid.
+
+    Differences of uncalibrated data are whole multiples of the average
+    TDC bin, 2500/140 ps. Edges half a bin off that grid give every
+    value one bin, where edges on it would split some values between two
+    neighbouring bins by rounding.
+    """
+    step = 2500 / 140 * multiplier
+    first = np.floor(range_left / step)
+    last = np.ceil(range_right / step)
+    return (np.arange(first, last + 2) - 0.5) * step
+
+
+def _plot_delta_t_grid(
+    feather_file: str,
+    pixels: list,
+    range_left: float,
+    range_right: float,
+    multiplier: int,
+    same_y: bool,
+    color,
+    offsets=None,
+    peak_in_title: bool = False,
+    single_figsize=None,
+):
+    """Draw the histograms of every pair of 'pixels' into one figure.
+
+    Parameters
+    ----------
+    feather_file : str
+        The '.feather' file with the timestamp differences.
+    pixels : list
+        Flat list of pixel numbers; every pair of them is drawn.
+    range_left, range_right : float
+        Range of differences shown (ps).
+    multiplier : int
+        Bin width in units of the average TDC bin.
+    same_y : bool
+        Give every histogram the same y range.
+    color : str or None
+        Bar colour.
+    offsets : numpy.ndarray, optional
+        Per-pixel offset calibration (ps) applied to the differences.
+    peak_in_title : bool, optional
+        Put the number of differences within 1 ns of the peak in the
+        titles.
+    single_figsize : tuple, optional
+        Figure size when only one pair is drawn.
+
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+        The figure.
+    plotted : list of str
+        The pairs drawn.
+    missing : list of str
+        The pairs with no column in the file.
+    """
+    available = set(pa.ipc.open_file(feather_file).schema.names)
+
+    if len(pixels) > 2:
+        fig, axs = plt.subplots(
+            len(pixels) - 1,
+            len(pixels) - 1,
+            figsize=(5.5 * len(pixels), 5.5 * len(pixels)),
+            squeeze=False,
+        )
+        for row in axs:
+            for ax in row:
+                ax.set_axis_off()
+    else:
+        fig, ax_single = plt.subplots(figsize=single_figsize)
+        axs = [[ax_single]]
+
+    edges = _histogram_edges(range_left, range_right, multiplier)
+    plotted, missing, drawn_axes = [], [], []
+    y_max_all = 0
+
+    for q in tqdm(range(len(pixels)), desc="Row in plot"):
+        for w in range(q + 1, len(pixels)):
+            first, second = pixels[q], pixels[w]
+            # A pair can be stored either way round; show it as stored
+            if f"{first},{second}" not in available:
+                first, second = second, first
+            key = f"{first},{second}"
+            if key not in available:
+                missing.append(f"{pixels[q]},{pixels[w]}")
+                continue
+
+            data = (
+                ft.read_table(feather_file, columns=[key])
+                .column(0)
+                .drop_null()
+                .to_numpy()
+            )
+            data = data[np.isfinite(data)]
+            if offsets is not None:
+                data = data - offsets[first] + offsets[second]
+            data = data[(data >= range_left) & (data <= range_right)]
+
+            ax = axs[q][w - 1] if len(pixels) > 2 else axs[0][0]
+            ax.set_axis_on()
+            n, _, _ = ax.hist(data, bins=edges, color=color)
+            ax.set_xlabel("Δt (ps)")
+            ax.set_ylabel("# of coincidences (-)")
+            ax.set_xlim(range_left - 100, range_right + 100)
+
+            title = f"Pixels {key}"
+            if peak_in_title and data.size:
+                peak_at = 0.5 * (edges[np.argmax(n)] + edges[np.argmax(n) + 1])
+                in_peak = int(np.count_nonzero(np.abs(data - peak_at) <= 1e3))
+                title += f"\nPeak in 2 ns window: {in_peak}"
+            ax.set_title(title)
+
+            y_max_all = max(y_max_all, float(n.max()) if n.size else 0.0)
+            drawn_axes.append(ax)
+            plotted.append(key)
+
+    if same_y and drawn_axes:
+        for ax in drawn_axes:
+            ax.set_ylim(0, 1.05 * y_max_all + 1)
+
+    fig.tight_layout()
+    return fig, plotted, missing
+
+
+def _save_delta_t_grid(
+    fig, path, plot_name, rewrite, pickle_figure, plotted, missing
+):
+    """Save a figure of '_plot_delta_t_grid', report it, and close it."""
+    if missing:
+        print(
+            f"\nNo data for {len(missing)} pair(s), left out: "
+            + ", ".join(missing[:20])
+            + (" ..." if len(missing) > 20 else "")
+        )
+    if not plotted:
+        plt.close(fig)
+        raise ValueError("None of the requested pixel pairs has data.")
+
+    folder = utils.results_folder(path, "delta_t")
+    png = os.path.join(folder, f"{plot_name}_delta_t_grid.png")
+    fig.savefig(png)
+    if pickle_figure:
+        with open(
+            os.path.join(folder, f"{plot_name}_delta_t_grid.pkl"), "wb"
+        ) as f:
+            pickle.dump(fig, f)
+    plt.close(fig)
+    print(f"\n> > > Plot is saved as {png} < < <")
+
+
+def _check_plot_rewrite(path, plot_name, rewrite):
+    """Refuse to overwrite a saved plot unless 'rewrite' is True."""
+    png = os.path.join(
+        os.path.abspath(path), "results", "delta_t",
+        f"{plot_name}_delta_t_grid.png",
+    )
+    if os.path.isfile(png):
+        if not rewrite:
+            raise FileExistsError(
+                f"Plot {png} already exists and 'rewrite' is False."
+            )
+        print(
+            "\n! ! ! Plot of timestamp differences already exists and will "
+            "be rewritten ! ! !\n"
+        )
+
+
 def collect_and_plot_timestamp_differences(
     path,
     pixels,
@@ -3982,26 +4287,26 @@ def collect_and_plot_timestamp_differences(
 ):
     """Collect and plot timestamp differences from a '.feather' file.
 
-    Plots timestamp differences from a '.feather' file as a grid of histograms
-    and as a single plot. The plot is saved in the 'results/delta_t' folder,
-    which is created (if it does not already exist) in the same folder
-    where data are.
+    Plots the timestamp differences of every pair of the given pixels
+    as a grid of histograms (one histogram for two pixels). The plot is
+    saved in the 'results/delta_t' folder under 'path', which is created
+    if needed, and the figure is closed after saving.
 
     Parameters
     ----------
     path : str
         Path to the folder with '.dat' data files.
     pixels : list
-        List of pixel numbers for which the timestamp differences
-        should be plotted.
+        Pixel numbers whose timestamp differences should be plotted; a
+        list of two lists is flattened.
     rewrite : bool
-        switch for rewriting the plot if it already exists. used as a
-        safeguard to avoid unwanted overwriting of the previous results.
         Switch for rewriting the plot if it already exists. Used as a
         safeguard to avoid unwanted overwriting of the previous results.
     ft_file : str, optional
-        Path to the feather file with timestamp differences. If used,
-        the data files in the path are ignored. The default is None.
+        The '.feather' file with timestamp differences. A relative name
+        is looked for in the current folder, then in
+        'path/delta_ts_data'. If used, the data files in the path are
+        not needed. The default is None.
     range_left : int, optional
         Lower limit for timestamp differences, lower values are not used.
         The default is -10e3.
@@ -4015,252 +4320,71 @@ def collect_and_plot_timestamp_differences(
         Switch for plotting the histograms with the same y-axis.
         The default is False.
     color : str, optional
-        Color for the plot. The default is 'rebeccapurple'.
+        Color for the plot. The default is None, the colour cycle's.
     correct_pix_address : bool, optional
         Correct pixel address for the sensor half on side 23 of the
-        daughterboard. The default is False.
+        daughterboard. The list given is not changed. The default is
+        False.
     pickle_figure : bool, optional
         Switch for pickling the plot. Can be used to extract the plot
         data. The default is False.
     file_offset_abs : str, optional
         Absolute path to the '.npy' file with the offset calibration
-        for the particular board. The default is "".
+        for the particular board. The default is None.
 
     Raises
     ------
     TypeError
         Only boolean values of 'rewrite' are accepted. The error is
         raised so that the plot does not accidentally gets rewritten.
+    FileExistsError
+        If the plot exists and 'rewrite' is False.
+    FileNotFoundError
+        If the '.feather' file or the offset file is not found.
+    ValueError
+        If none of the pairs has data in the file.
 
     Returns
     -------
-    None.
+    matplotlib.figure.Figure
+        The figure, already saved and closed.
     """
     # parameter type check
     if isinstance(rewrite, bool) is not True:
         raise TypeError("'rewrite' should be boolean")
-    os.chdir(path)
+    path = os.path.abspath(path)
 
-    if ft_file is not None:
-        feather_file_name = ft_file.split(".")[0]
-    else:
-        files_all = glob.glob("*.dat*")
-        files_all.sort(key=os.path.getmtime)
-        feather_file_name = files_all[0][:-4] + "-" + files_all[-1][:-4]
-
-        # Check if plot exists and if it should be rewritten
-        try:
-            os.chdir("results/delta_t")
-            if os.path.isfile(f"{feather_file_name}_delta_t_grid.png"):
-                if rewrite is True:
-                    print(
-                        "\n! ! ! Plot of timestamp differences already"
-                        "exists and will be rewritten ! ! !\n"
-                    )
-                else:
-                    raise FileExistsError(
-                        "Plot already exists and 'rewrite' is False."
-                    )
-            os.chdir("../..")
-        except FileNotFoundError:
-            pass
+    feather_file = utils.find_feather_file(path, ft_file)
+    plot_name = os.path.splitext(os.path.basename(feather_file))[0]
+    _check_plot_rewrite(path, plot_name, rewrite)
 
     print(
         "\n> > > Plotting timestamps differences as a grid of histograms < < <"
     )
-    print(
-        "\n> > > Plotting timestamps differences as a grid of histograms < < <"
-    )
 
-    # In the case two lists given - the left and right peaks - _flatten
-    # into a single list
-
-    # Save to use in the title
-    # pixels_title = np.copy(pixels)
-
-    if correct_pix_address:
-        for i, pixel in enumerate(pixels):
-            if pixel > 127:
-                pixels[i] = 255 - pixels[i]
-            else:
-                pixels[i] = pixels[i] + 128
-
+    # A copy: the caller's list is never changed
     pixels = _flatten(pixels)
-    # TODO test
-    # pixels_left, pixels_right = utils.pixel_list_transform(pixels)
+    if correct_pix_address:
+        pixels = utils.correct_pixels_address(pixels)
 
-    if len(pixels) > 2:
-        fig, axs = plt.subplots(
-            len(pixels) - 1,
-            len(pixels) - 1,
-            figsize=(5.5 * len(pixels), 5.5 * len(pixels)),
-        )
-        for ax in axs:
-            for x in ax:
-                x.axes.set_axis_off()
-    else:
-        fig = plt.figure()
+    offsets = None
+    if file_offset_abs is not None:
+        offsets = np.load(file_offset_abs)
 
-    # Check if the y limits of all plots should be the same
-    if same_y is True:
-        y_max_all = 0
-
-    for q, _ in tqdm(enumerate(pixels), desc="Row in plot"):
-        for w, _ in enumerate(pixels):
-            if w <= q:
-                continue
-            if len(pixels) > 2:
-                axs[q][w - 1].axes.set_axis_on()
-
-            # Read data from Feather file
-            if ft_file is not None:
-                try:
-                    data_to_plot = ft.read_feather(
-                        ft_file, columns=[f"{pixels[q]},{pixels[w]}"]
-                    ).dropna()
-                except ValueError:
-                    continue
-            else:
-                try:
-                    data_to_plot = ft.read_feather(
-                        f"delta_ts_data/{feather_file_name}.feather",
-                        columns=[f"{pixels[q]},{pixels[w]}"],
-                    ).dropna()
-                except ValueError:
-                    continue
-
-            # Prepare the data for the plot
-            data_to_plot = np.array(data_to_plot)
-            data_to_plot = np.delete(
-                data_to_plot, np.argwhere(data_to_plot < range_left)
-            )
-            data_to_plot = np.delete(
-                data_to_plot, np.argwhere(data_to_plot > range_right)
-            )
-
-            if file_offset_abs is not None:
-                try:
-                    data_offset = np.load(file_offset_abs)
-                    delay_pix1 = data_offset[pixels[q]]
-                    delay_pix2 = data_offset[pixels[w]]
-                    data_to_plot = data_to_plot - delay_pix1 + delay_pix2
-                except FileNotFoundError:
-                    print(
-                        "No absolute path to the '.npy' file with "
-                        "the offset calibration data was provided. Offset "
-                        "calibration is not applied."
-                    )
-                    pass
-            # else:
-            #     print(
-            #         "No '.npy' file with offset calibration was provided. "
-            #         "Offset calibration is not included."
-            #     )
-
-            # Bins should be in units of 17.857 ps - average bin width
-            # of the LinoSPAD2 TDCs
-            try:
-                bins = np.arange(
-                    np.min(data_to_plot),
-                    np.max(data_to_plot),
-                    2500 / 140 * multiplier,
-                )
-            except ValueError:
-                print(
-                    f"\nCouldn't calculate bins for {q}-{w} pair: "
-                    "probably not enough delta ts."
-                )
-                continue
-
-            if len(pixels) > 2:
-                axs[q][w - 1].set_xlabel("\u0394t (ps)")
-                axs[q][w - 1].set_ylabel("# of coincidences (-)")
-                n, b, p = axs[q][w - 1].hist(
-                    data_to_plot,
-                    bins=bins,
-                    color=color,
-                )
-            else:
-                plt.xlabel("\u0394t (ps)")
-                plt.ylabel("# of coincidences (-)")
-                n, b, p = plt.hist(
-                    data_to_plot,
-                    bins=bins,
-                    color=color,
-                )
-
-            # Find number of timestamps differences in a 2 ns window
-            # around the peak (HBT or cross-talk)
-            try:
-                peak_max_pos = np.argmax(n).astype(np.intc)
-                # 2 ns window around peak
-                win = int(1000 / ((range_right - range_left) / 100))
-                # Integrated peak, computed for inspection only here.
-                peak_max = np.sum(  # noqa: F841
-                    n[peak_max_pos - win : peak_max_pos + win]
-                )
-            except ValueError:
-                peak_max = 0  # noqa: F841
-
-            if same_y is True:
-                try:
-                    y_max = np.max(n)
-                except ValueError:
-                    y_max = 0
-                    print("\nCould not find maximum y value\n")
-                if y_max_all < y_max:
-                    y_max_all = y_max
-                if len(pixels) > 2:
-                    axs[q][w - 1].set_ylim(0, y_max + 4)
-                else:
-                    plt.ylim(0, y_max + 4)
-
-            if len(pixels) > 2:
-                axs[q][w - 1].set_xlim(range_left - 100, range_right + 100)
-                axs[q][w - 1].set_title(
-                    f"Pixels {pixels[q]},{pixels[w]}"
-                    # f"Pixels {pixels[q]},{pixels[w]}\nPeak in 2 ns "
-                    # f"window: {int(peak_max)}"
-                )
-            else:
-                plt.xlim(range_left - 100, range_right + 100)
-                # Cut the first x tick label to avoid overlapping with
-                # y-axis ticks
-                ax = plt.gca()
-                ticks = ax.get_xticks()
-                tick_labels = ax.get_xticklabels()
-                ax.set_xticks(ticks[2:-1], tick_labels[2:-1])
-
-                plt.title(f"Pixels {pixels[q]},{pixels[w]}")
-
-            # Save the figure
-            try:
-                os.chdir("results/delta_t")
-            except FileNotFoundError:
-                os.makedirs("results/delta_t")
-                os.chdir("results/delta_t")
-            fig.tight_layout()  # for perfect spacing between the plots
-            plt.savefig(f"{feather_file_name}_delta_t_grid.png")
-
-            os.chdir(path)
-
-    # Pickle the figure if requested
-    try:
-        os.chdir("results/delta_t")
-    except FileNotFoundError:
-        os.makedirs("results/delta_t")
-        os.chdir("results/delta_t")
-
-    if pickle_figure:
-        with open(f"{feather_file_name}_delta_t_grid.pkl", "wb") as f:
-            pickle.dump(fig, f)
-
-    print(
-        "\n> > > Plot is saved as {file} in {path}< < <".format(
-            file=feather_file_name + "_delta_t_grid.png",
-            path=path + "/results/delta_t",
-        )
+    fig, plotted, missing = _plot_delta_t_grid(
+        feather_file,
+        pixels,
+        range_left,
+        range_right,
+        multiplier,
+        same_y,
+        color,
+        offsets=offsets,
     )
+    _save_delta_t_grid(
+        fig, path, plot_name, rewrite, pickle_figure, plotted, missing
+    )
+    return fig
 
 
 def collect_and_plot_timestamp_differences_full_sensor(
@@ -4272,24 +4396,28 @@ def collect_and_plot_timestamp_differences_full_sensor(
     multiplier: int = 1,
     same_y: bool = False,
     color: str | None = None,
+    ft_file: str = None,
+    motherboard_numbers: tuple | None = None,
+    pickle_figure: bool = False,
 ):
-    """Collect and plot timestamp differences from a '.feather' file.
+    """Collect and plot full-sensor timestamp differences from '.feather'.
 
-    Plots timestamp differences from a '.feather' file as a grid of
-    histograms and as a single plot. The plot is saved in the
-    'results/delta_t' folder, which is created (if it does not already
-    exist) in the same folder where data are.
+    Plots the timestamp differences of every pair of the given pixels
+    as a grid of histograms (one histogram for two pixels), with the
+    number of differences within 1 ns of the peak in each title. The
+    plot is saved in the 'results/delta_t' folder under 'path', which is
+    created if needed, and the figure is closed after saving.
 
     Parameters
     ----------
     path : str
-        Path to the folder with '.dat' data files.
+        Path to the folder with the two board folders.
     pixels : list
-        List of pixel numbers for which the timestamp differences
-        should be plotted.
+        Pixel numbers whose timestamp differences should be plotted, as
+        they are named in the '.feather' file: 0..255 for the left half
+        and 256..511 for the right one. A list of two lists is
+        flattened.
     rewrite : bool
-        switch for rewriting the plot if it already exists. used as a
-        safeguard to avoid unwanted overwriting of the previous results.
         Switch for rewriting the plot if it already exists. Used as a
         safeguard to avoid unwanted overwriting of the previous results.
     range_left : int, optional
@@ -4305,226 +4433,67 @@ def collect_and_plot_timestamp_differences_full_sensor(
         Switch for plotting the histograms with the same y-axis.
         The default is False.
     color : str, optional
-        Color for the plot. The default is 'rebeccapurple'.
+        Color for the plot. The default is None, the colour cycle's.
+    ft_file : str, optional
+        The '.feather' file with timestamp differences, if not the one
+        named after the data files. The default is None.
+    motherboard_numbers : tuple of str, optional
+        The two board folders in the order the differences were
+        calculated with, for example ('#33', '#21'). The default is
+        None, in which case both orders are tried.
+    pickle_figure : bool, optional
+        Switch for pickling the plot. The default is False.
 
     Raises
     ------
     TypeError
         Only boolean values of 'rewrite' are accepted. The error is
         raised so that the plot does not accidentally gets rewritten.
+    FileExistsError
+        If the plot exists and 'rewrite' is False.
+    FileNotFoundError
+        If the '.feather' file is not found.
+    ValueError
+        If none of the pairs has data in the file.
 
     Returns
     -------
-    None.
+    matplotlib.figure.Figure
+        The figure, already saved and closed.
     """
     # parameter type check
     if isinstance(rewrite, bool) is not True:
         raise TypeError("'rewrite' should be boolean")
-    plt.ioff()
-    os.chdir(path)
+    path = os.path.abspath(path)
 
-    # Flatten the input list of pixels: if there are lists of pixels'
-    # numbers inside the list, unpack them so that the output is a list
-    # of numbers only
-    pixels = _flatten(pixels)
-
-    # Get the data files names for finding the appropriate '.feather'
-    # file with timestamps differences, checking both options, depending
-    # on which board was analyzed first
-    folders = glob.glob("*#*")
-    os.chdir(folders[0])
-    # files_all = sorted(glob.glob("*.dat*"))
-    files_all = glob.glob("*.dat*")
-    # files_all.sort(key=lambda x: os.path.getmtime(x))
-    files_all.sort(key=os.path.getmtime)
-
-    feather_file_name1 = files_all[0][:-4] + "-"
-    feather_file_name2 = "-" + files_all[-1][:-4]
-
-    os.chdir(f"../{folders[1]}")
-    # files_all = sorted(glob.glob("*.dat*"))
-    files_all = glob.glob("*.dat*")
-    # files_all.sort(key=lambda x: os.path.getmtime(x))
-    files_all.sort(key=os.path.getmtime)
-
-    feather_file_name1 += files_all[-1][:-4]
-    feather_file_name2 = files_all[0][:-4] + feather_file_name2
-    os.chdir("..")
-
-    # Check if plot exists and if it should be rewritten
-    try:
-        os.chdir(os.path.join(path, "results/delta_t"))
-        if os.path.isfile(f"{feather_file_name1}_delta_t_grid.png"):
-            if rewrite is True:
-                print(
-                    "\n! ! ! Plot of timestamp differences already"
-                    "exists and will be rewritten ! ! !\n"
-                )
-            else:
-                raise FileExistsError(
-                    "Plot already exists and 'rewrite' is False."
-                )
-
-        elif os.path.isfile(f"{feather_file_name2}_delta_t_grid.png"):
-            if rewrite is True:
-                print(
-                    "\n! ! ! Plot of timestamp differences already"
-                    "exists and will be rewritten ! ! !\n"
-                )
-            else:
-                raise FileExistsError(
-                    "Plot already exists and 'rewrite' is False."
-                )
-
-        # os.chdir("../..")
-    except FileNotFoundError:
-        pass
+    feather_file = utils.find_feather_file(
+        path,
+        ft_file,
+        full_sensor=True,
+        motherboard_numbers=motherboard_numbers,
+    )
+    plot_name = os.path.splitext(os.path.basename(feather_file))[0]
+    _check_plot_rewrite(path, plot_name, rewrite)
 
     print(
         "\n> > > Plotting timestamps differences as a grid of histograms < < <"
     )
-    # Prepare the grid for the plots based on the number of pixels
-    # given
-    if len(pixels) > 2:
-        fig, axs = plt.subplots(
-            len(pixels) - 1,
-            len(pixels) - 1,
-            figsize=(5.5 * len(pixels), 5.5 * len(pixels)),
-        )
-        for ax in axs:
-            for x in ax:
-                x.axes.set_axis_off()
-    else:
-        fig = plt.figure(figsize=(16, 16))
 
-    # Check if the y limits of all plots should be the same
-    if same_y is True:
-        y_max_all = 0
-
-    for q, _ in tqdm(enumerate(pixels), desc="Row in plot"):
-        for w, _ in enumerate(pixels):
-            if w <= q:
-                continue
-            if len(pixels) > 2:
-                axs[q][w - 1].axes.set_axis_on()
-
-            # Check if the file with timestamps differences is there
-            feather_file_path1 = f"delta_ts_data/{feather_file_name1}.feather"
-            feather_file_path2 = f"delta_ts_data/{feather_file_name2}.feather"
-            feather_file, feather_file_name = (
-                (feather_file_path1, feather_file_name1)
-                if os.path.isfile(os.path.join(path, feather_file_path1))
-                else (feather_file_path2, feather_file_name2)
-            )
-            if not os.path.isfile(os.path.join(path, feather_file)):
-                raise FileNotFoundError(
-                    "'.feather' file with timestamps differences was not found"
-                )
-            os.chdir(path)
-            # Read data from Feather file
-            try:
-                data_to_plot = ft.read_feather(
-                    os.path.join(
-                        path, f"delta_ts_data/{feather_file_name}.feather"
-                    ),
-                    columns=[f"{pixels[q]},{pixels[w]}"],
-                ).dropna()
-            except ValueError:
-                continue
-
-            # Prepare the data for the plot
-            data_to_plot = np.array(data_to_plot)
-            data_to_plot = np.delete(
-                data_to_plot, np.argwhere(data_to_plot < range_left)
-            )
-            data_to_plot = np.delete(
-                data_to_plot, np.argwhere(data_to_plot > range_right)
-            )
-
-            # Bins should be in units of 17.857 ps - average bin width
-            # of the LinoSPAD2 TDCs
-            try:
-                bins = np.arange(
-                    np.min(data_to_plot),
-                    np.max(data_to_plot),
-                    2500 / 140 * multiplier,
-                )
-            except ValueError:
-                print(
-                    f"\nCouldn't calculate bins for {q}-{w} pair: probably "
-                    "not enough delta ts."
-                )
-                continue
-
-            if len(pixels) > 2:
-                axs[q][w - 1].set_xlabel("\u0394t (ps)")
-                axs[q][w - 1].set_ylabel("# of coincidences (-)")
-                n, b, p = axs[q][w - 1].hist(
-                    data_to_plot,
-                    bins=bins,
-                    color=color,
-                )
-            else:
-                plt.xlabel("\u0394t (ps)")
-                plt.ylabel("# of coincidences (-)")
-                n, b, p = plt.hist(
-                    data_to_plot,
-                    bins=bins,
-                    color=color,
-                )
-
-            # Find number of timestamps differences in a 2 ns window
-            # around the peak (HBT or cross-talk)
-            try:
-                peak_max_pos = np.argmax(n).astype(np.intc)
-                # 2 ns window around peak
-                win = int(1000 / ((range_right - range_left) / 100))
-                peak_max = np.sum(n[peak_max_pos - win : peak_max_pos + win])
-            except ValueError:
-                peak_max = 0
-
-            if same_y is True:
-                try:
-                    y_max = np.max(n)
-                except ValueError:
-                    y_max = 0
-                    print("\nCould not find maximum y value\n")
-                if y_max_all < y_max:
-                    y_max_all = y_max
-                if len(pixels) > 2:
-                    axs[q][w - 1].set_ylim(0, y_max + 4)
-                else:
-                    plt.ylim(0, y_max + 4)
-
-            if len(pixels) > 2:
-                axs[q][w - 1].set_xlim(range_left - 100, range_right + 100)
-                axs[q][w - 1].set_title(
-                    f"Pixels {pixels[q]},{pixels[w]}\nPeak in 2 ns "
-                    f"window: {int(peak_max)}"
-                )
-            else:
-                plt.xlim(range_left - 100, range_right + 100)
-
-                plt.title(f"Pixels {pixels[0]},{256 + 255 - pixels[1]}")
-
-            # Save the figure
-            try:
-                os.chdir("results/delta_t")
-            except FileNotFoundError:
-                os.makedirs("results/delta_t")
-                os.chdir("results/delta_t")
-            fig.tight_layout()  # for perfect spacing between the plots
-            plt.savefig(
-                f"{feather_file_name}_delta_t_grid.png"
-            )
-            os.chdir("../..")
-
-    print(
-        "\n> > > Plot is saved as {file} in {path}< < <".format(
-            file=feather_file_name + "_delta_t_grid.png",
-            path=path + "/results/delta_t",
-        )
+    fig, plotted, missing = _plot_delta_t_grid(
+        feather_file,
+        _flatten(pixels),
+        range_left,
+        range_right,
+        multiplier,
+        same_y,
+        color,
+        peak_in_title=True,
+        single_figsize=(16, 16),
     )
+    _save_delta_t_grid(
+        fig, path, plot_name, rewrite, pickle_figure, plotted, missing
+    )
+    return fig
 
 
 def unpickle_plot(delta_t_pickle_file: str) -> dict:
@@ -4568,24 +4537,16 @@ def unpickle_plot(delta_t_pickle_file: str) -> dict:
             f"Pickled plot '{delta_t_pickle_file}' was not found"
         ) from exc
 
-    # Get the axes from the plot
-    axes = fig.axes
+    # Go over the axes, if there are any
+    plot_data = {}
+    for ax in fig.axes:
+        if ax.containers:
+            histogram_label = ax.get_title().split("\n")[0].split(" ")[1]
+            bar_container = ax.containers[0]
+            x = [bar.get_x() + bar.get_width() / 2 for bar in bar_container]
+            y = [bar.get_height() for bar in bar_container]
+            plot_data[f"Histogram_{histogram_label}"] = (x, y)
 
-    # Go over axes if there are any
-    if len(axes) > 0:
-        plot_data = {}
-        for _, ax in enumerate(axes):
-            if ax.containers:
-                histogram_label = ax.get_title().split(" ")[1]
-                bar_container = ax.containers[0]
-                x = [
-                    bar.get_x() + bar.get_width() / 2 for bar in bar_container
-                ]
-                # x = [bar.get_x() for bar in bar_container]
-                y = [bar.get_height() for bar in bar_container]
-                plot_data[f"Histogram_{histogram_label}"] = (x, y)
-
-    if plot_data != {}:
+    if plot_data:
         return fig, plot_data
-    else:
-        return fig
+    return fig
