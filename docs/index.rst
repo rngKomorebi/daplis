@@ -18,6 +18,7 @@ from all modules and functions.
    intro
    installation
    daplis
+   full_sensor_notes
 contribute
    license
    acknowledgement

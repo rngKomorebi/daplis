@@ -6,6 +6,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [Unreleased] - branch `full_sensor_update`
+
+Work in progress on the full-sensor reduction; what was learned from the
+B7d #28/#29 lamp runs of December 2026 is in `docs/full_sensor_notes.md`.
+
+### Changed
+
+- `calculate_and_save_timestamp_differences_full_sensor_alt_clean` locates
+  the board-to-board offset per block of constant half-cycle grid residue
+  instead of per stretch. On real data the two boards' places on the grid do
+  not wander but jump, by 23 or 25 ticks after a pause, and the coincidence
+  peak jumps with them (by the jump minus one 2.5 ns step). With one offset
+  per stretch the peak of the files on the minority grid landed 170 ns away:
+  on 2026-12-21 stretch 2 that made a full-contrast peak look like 12 %.
+  Every block now has its own offset, search and entry in `segments`, with
+  `stretch`, `block`, `grid_residue1_ticks` and `grid_residue2_ticks`.
+  A stretch with a steady grid is one block, as before.
+
+### Added
+
+- `expected_delays_ps` and `expected_delay_tolerance_ps`: test a few known
+  peak positions first (relative to the grid offset), at the most populated
+  half-cycle lags, before the blind search. The threshold is that of a few
+  tens of bins, not tens of thousands, so a weak lamp peak that the blind
+  search left unconfirmed (z 4-13 at its known delay) is confirmed; such
+  blocks report `offset_from` "expected delay". On B7d #28/#29 the peak has
+  sat at -47.4, -44.8 and -42.3 ns.
+- Every run writes `<name>_offsets.json` next to the `.feather` (the path is
+  `offsets_file` in the result): per block the files, grid residues, offset
+  and peak. `offsets_file=` takes it back, so further pixel sets of the same
+  run skip the search and use the offsets the strongest line found.
+- Per block, from the absolute timestamps alone: how many files of the first
+  board acquired in the same half of the cycle as the second board
+  (`files_same_half`, `files_opposite_half`, `files_without_partner`,
+  `acquiring_together`). Each board picks its half-cycle anew at every file
+  start, and files in opposite halves hold no coincidences.
+  `skip_opposite_files=True` skips them without unpacking.
+- `docs/full_sensor_notes.md`: working notes on the full-sensor analysis -
+  offset model, grid jumps, the three values of the residual delay, peak width
+  against one board, acquisition timing and the PC, how to run the reduction,
+  open questions.
+
+
 ## [2.0.0] - 2026-12-16
 
 ### Added
