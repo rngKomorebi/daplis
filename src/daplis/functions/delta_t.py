@@ -56,6 +56,7 @@ functions:
 from __future__ import annotations
 
 import glob
+import json
 import os
 import pickle
 import re
@@ -2004,6 +2005,22 @@ _PEAK_FALSE_ALARM = 1e-3
 # counter: files are sometimes written late, by up to 44 s on the NL11
 # run of 2026-08-28, and a restarted counter is off by far more
 _FILE_TIME_SLACK_S = 120.0
+# How far (ticks) a file's acquisition start may move on the half-cycle
+# grid and still count as the same grid. On the B7d #28/#29 runs of
+# December 2026 the grid residue of every file sat on its value to the
+# tick, and moved only in whole jumps of 23 or 25 ticks, after pauses in
+# the acquisition (docs/full_sensor_notes.md)
+_GRID_RESIDUE_TOLERANCE_TICKS = 1
+# Width (ps) of the background bands on either side of the expected
+# delays when a peak is looked for there only
+_EXPECTED_DELAY_SIDEBAND_PS = 10e3
+# Bins summed for the expected-delay test: three 100 ps bins span a
+# LinoSPAD2 coincidence peak (sigma 100-250 ps) about as well as one
+# box can
+_EXPECTED_DELAY_BOX_BINS = 3
+# A file counts as acquiring together with the other board when at least
+# this share of its cycles has a partner cycle in the same half-cycle
+_SHARED_HALF_CYCLE_MIN = 0.05
 
 
 def _significance_needed(bins: int, false_alarm=_PEAK_FALSE_ALARM):
@@ -2575,6 +2592,337 @@ def _name_blocks(files):
     return blocks
 
 
+def _grid_keys(first_ticks, increment):
+    """Where each file's acquisition start sits on the half-cycle grid.
+
+    Acquisition starts sit on a grid of half a cycle of the board's own
+    counter. A cycle can be an odd number of ticks, which makes the
+    half-cycle a half-integer, so the place on the grid is taken as
+    '2 * tick modulo cycle': an integer, and the same for every start of
+    one grid, whatever the parity of the cycle.
+
+    Parameters
+    ----------
+    first_ticks : numpy.ndarray
+        First absolute tick of each file.
+    increment : int
+        Ticks per acquisition cycle.
+
+    Returns
+    -------
+    numpy.ndarray
+        Place of each file on the grid, in half-ticks (0 .. increment-1).
+    """
+    return np.mod(
+        2 * np.asarray(first_ticks, dtype=np.int64), int(increment)
+    )
+
+
+def _grid_blocks(
+    times1,
+    keys1,
+    times2,
+    keys2,
+    increment,
+    merge_ps: float = 0.0,
+    tolerance_ticks: int = _GRID_RESIDUE_TOLERANCE_TICKS,
+):
+    """Split one stretch into blocks in which neither board's grid moves.
+
+    The board-to-board offset is a whole number of half-cycles plus the
+    difference of the two boards' places on the half-cycle grid. Within
+    one counter that place stays put to the tick, but it can jump: on the
+    B7d #28/#29 run of 2026-12-21 the grid of #29 moved by 23 ticks
+    between two files after a pause, and the coincidence peak of the
+    files after the jump moved with it, by 172.5 ns minus one 2.5 ns
+    step. One offset for the whole stretch puts the peak of the files on
+    the other grid 170 ns away, outside any window it is looked for in,
+    where it only dilutes the peak of the rest. Each block therefore
+    gets an offset of its own.
+
+    Both boards' jumps cut the stretch, halfway between the last file on
+    the old grid and the first on the new one. A jump of one board falls
+    inside a file of the other, so that file goes to the block its
+    middle is in, and its pairs with the other side of the jump are lost
+    - at most a file per jump.
+
+    Parameters
+    ----------
+    times1, times2 : numpy.ndarray
+        Middle time (ps) of each file of the two boards, in one frame
+        common to both and in acquisition order.
+    keys1, keys2 : numpy.ndarray
+        Place of each file on the half-cycle grid, from '_grid_keys'.
+    increment : int
+        Ticks per acquisition cycle; the period of the keys.
+    merge_ps : float, optional
+        Cuts of the two boards closer together than this (ps) are taken
+        as one: both boards jumping across the same pause. The default
+        is 0.
+    tolerance_ticks : int, optional
+        Movement on the grid (ticks) that is not counted as a jump. The
+        default is 1.
+
+    Returns
+    -------
+    list of tuple
+        (indices of board-1 files, indices of board-2 files) of every
+        block, in time order. A block can hold files of one board only,
+        when the other board was not acquiring.
+    """
+    tolerance = 2 * int(tolerance_ticks)
+
+    def cuts(times, keys):
+        keys = np.asarray(keys, dtype=np.int64)
+        if keys.size < 2:
+            return []
+        step = np.abs(np.diff(keys))
+        step = np.minimum(step, int(increment) - step)
+        return [
+            0.5 * (float(times[i]) + float(times[i + 1]))
+            for i in np.nonzero(step > tolerance)[0]
+        ]
+
+    merged = []
+    for cut in sorted(cuts(times1, keys1) + cuts(times2, keys2)):
+        if merged and cut - merged[-1] <= merge_ps:
+            continue
+        merged.append(cut)
+    edges = np.array(merged, dtype=float)
+    which1 = np.searchsorted(
+        edges, np.asarray(times1, dtype=float), side="right"
+    )
+    which2 = np.searchsorted(
+        edges, np.asarray(times2, dtype=float), side="right"
+    )
+    return [
+        (np.nonzero(which1 == number)[0], np.nonzero(which2 == number)[0])
+        for number in range(edges.size + 1)
+    ]
+
+
+def _frame_shift_s(ticks1, mtimes1, ticks2, mtimes2):
+    """How much later board 2 started its first file than board 1 (s).
+
+    Tick times of each board are counted from its own first file, so
+    putting the two on one axis needs the time between those two first
+    files. The two acquisitions are usually started within milliseconds
+    of each other; when they are not, the file times - written by one
+    computer - say by how much. Within one board the file time minus the
+    tick time is the same for every file, up to how late the file was
+    written, so the median of it is compared between the boards.
+
+    Parameters
+    ----------
+    ticks1, ticks2 : numpy.ndarray
+        First absolute tick of each file of the two boards.
+    mtimes1, mtimes2 : numpy.ndarray or None
+        File times (s) of the same files.
+
+    Returns
+    -------
+    float
+        Seconds to add to board-2 times counted from its first file to
+        put them on board 1's axis; 0 when the file times cannot tell, or
+        put the two first files within a second of each other.
+    """
+    if mtimes1 is None or mtimes2 is None or len(ticks1) < 3:
+        return 0.0
+    since1 = (ticks1 - ticks1[0]) * (_ABS_TICK_PS / 1e12)
+    since2 = (ticks2 - ticks2[0]) * (_ABS_TICK_PS / 1e12)
+    # copied files carry their copy times; those say nothing
+    if np.ptp(mtimes1) < 0.5 * np.ptp(since1) or np.ptp(mtimes2) < 0.5 * (
+        np.ptp(since2)
+    ):
+        return 0.0
+    shift = float(np.median(mtimes2 - since2) - np.median(mtimes1 - since1))
+    return shift if abs(shift) > 1.0 else 0.0
+
+
+def _peak_at_expected_delays(
+    differences,
+    expected,
+    tolerance,
+    bin_ps: float = _PEAK_BIN_PS,
+    tests: int = 1,
+    false_alarm=_PEAK_FALSE_ALARM,
+):
+    """Look for a coincidence peak at a few known delays only.
+
+    The blind search looks over the whole window, up to a microsecond,
+    and so has to clear the threshold of tens of thousands of bins. On
+    the B7d #28/#29 lamp runs of 2026 it never did, while a matched
+    filter at the delay the peak was known to sit at found it at z = 4-13
+    (docs/full_sensor_notes.md). Testing only within 'tolerance' of each
+    expected delay keeps the threshold to that of a few tens of bins.
+
+    The statistic is the sum of a few neighbouring bins, which matches a
+    peak a few bins wide better than the tallest single bin, measured
+    from the mean of the bins away from every expected delay.
+
+    Parameters
+    ----------
+    differences : numpy.ndarray
+        Timestamp differences (ps) relative to a candidate offset, at
+        least over the expected delays +- 'tolerance' plus
+        '_EXPECTED_DELAY_SIDEBAND_PS' on either side.
+    expected : sequence of float
+        Delays (ps) the peak may sit at.
+    tolerance : float
+        Half-width (ps) of the range searched around each expected
+        delay.
+    bin_ps : float, optional
+        Bin width (ps). The default is 100.
+    tests : int, optional
+        How many candidate offsets are tested this way in all; each is a
+        chance to fire on noise. The default is 1.
+    false_alarm : float, optional
+        Probability the whole test may fire on background alone. The
+        default is 1e-3.
+
+    Returns
+    -------
+    dict
+        'found' (bool), 'position' (ps, nan if not found), 'sigma' (ps),
+        'statistic' and 'needed' (how far the best box stood above the
+        background, and how far it had to), 'height' (counts in the best
+        box) and 'in_peak' (counts in the peak with the accidentals
+        under it taken off).
+    """
+    from scipy.stats import poisson
+
+    expected = np.atleast_1d(np.asarray(expected, dtype=float))
+    low = expected.min() - tolerance - _EXPECTED_DELAY_SIDEBAND_PS
+    high = expected.max() + tolerance + _EXPECTED_DELAY_SIDEBAND_PS
+    edges = np.arange(low, high + bin_ps / 2, bin_ps)
+    counts = np.histogram(differences, bins=edges)[0].astype(float)
+    centres = (edges[:-1] + edges[1:]) / 2
+    distance = np.min(np.abs(centres[:, None] - expected[None, :]), axis=1)
+    searched = distance <= tolerance
+    away = distance > tolerance + 1e3
+    mean = float(counts[away].mean()) if away.any() else float(
+        np.median(counts)
+    )
+
+    box = _EXPECTED_DELAY_BOX_BINS
+    summed = np.convolve(counts, np.ones(box), mode="same")
+    level = max(box * mean, 1e-9)
+    statistic = (summed - box * mean) / np.sqrt(max(box * mean, 1.0))
+    positions = int(searched.sum())
+    per_position = false_alarm / max(positions, 1) / max(int(tests), 1)
+    needed = max(
+        _significance_needed(max(positions, 1) * max(int(tests), 1),
+                             false_alarm),
+        (float(poisson.isf(per_position, level)) + 1.0 - box * mean)
+        / np.sqrt(max(box * mean, 1.0)),
+    )
+    result = {
+        "found": False,
+        "position": float("nan"),
+        "sigma": float("nan"),
+        "statistic": 0.0,
+        "needed": float(needed),
+        "height": 0,
+        "in_peak": 0.0,
+    }
+    if not positions:
+        return result
+    candidates = np.nonzero(searched)[0]
+    best = int(candidates[np.argmax(statistic[candidates])])
+    result["statistic"] = float(statistic[best])
+    result["height"] = int(summed[best])
+    if statistic[best] < needed or summed[best] < 8:
+        return result
+
+    # Where exactly, and how wide: the same moments '_peak_shape' takes
+    # in the blind search, over a window a few peak widths wide
+    near = differences - centres[best]
+    near = near[np.abs(near) < 3e3]
+    position, sigma, _, _, in_peak = _peak_shape(near, 3e3, bin_ps)
+    # a coincidence peak is narrow; a rise without a width is not one
+    if not np.isfinite(sigma):
+        return result
+    result.update(
+        found=True,
+        position=float(centres[best] + position),
+        sigma=float(sigma),
+        in_peak=float(in_peak),
+    )
+    return result
+
+
+def _half_cycle_agreement(cycles1, cycles2_sorted, offset_ticks, increment):
+    """Share of one file's cycles that the other board acquires along with.
+
+    Each board opens its acquisition window in one half of its cycle,
+    and picks that half anew at every file start. When the two boards
+    pick opposite halves they acquire in turns and the file holds no
+    coincidences. This is told from the absolute timestamps alone.
+
+    Parameters
+    ----------
+    cycles1 : numpy.ndarray
+        Cycle starts (ticks) of one board-1 file, counted from board 1's
+        reference tick.
+    cycles2_sorted : numpy.ndarray
+        Cycle starts (ticks) of the board-2 files around it, counted from
+        board 2's reference tick, sorted.
+    offset_ticks : float
+        Board-to-board offset in the same frame (ticks): a board-1 tick
+        't' is board-2 tick 't + offset_ticks'.
+    increment : int
+        Ticks per acquisition cycle.
+
+    Returns
+    -------
+    same : float
+        Share of the cycles whose board-2 partner starts in the same
+        half of the cycle.
+    opposite : float
+        Share whose partner starts in the other half.
+    """
+    if cycles1.size == 0 or cycles2_sorted.size == 0:
+        return 0.0, 0.0
+    mapped = cycles1.astype(np.float64) + offset_ticks
+    index = np.searchsorted(cycles2_sorted, mapped)
+    before = cycles2_sorted[np.clip(index - 1, 0, cycles2_sorted.size - 1)]
+    after = cycles2_sorted[np.clip(index, 0, cycles2_sorted.size - 1)]
+    nearest = np.where(
+        np.abs(after - mapped) < np.abs(before - mapped), after, before
+    )
+    apart = np.abs(nearest - mapped)
+    has_partner = apart < increment
+    same = has_partner & (apart < increment / 4.0)
+    return float(same.mean()), float((has_partner & ~same).mean())
+
+
+def _load_offsets_file(offsets_file):
+    """Blocks located by an earlier run, keyed by their files.
+
+    Parameters
+    ----------
+    offsets_file : str
+        Path to a '..._offsets.json' written by
+        'calculate_and_save_timestamp_differences_full_sensor_alt_clean'.
+
+    Returns
+    -------
+    dict
+        Maps (first and last file of board 1, first and last file of
+        board 2) to the saved description of that block.
+    """
+    with open(offsets_file, encoding="utf-8") as handle:
+        saved = json.load(handle)
+    return {
+        tuple(block["files_key"]): block for block in saved.get("blocks", [])
+    }
+
+
+def _is_confirmed(offset_from: str) -> bool:
+    """Whether an offset came from a peak rather than the pair density."""
+    return "pair density" not in str(offset_from)
+
+
 def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
     path,
     pixels: list,
@@ -2592,6 +2940,10 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
     centre_on_peak: bool = True,
     peak_bin_ps: float = _PEAK_BIN_PS,
     offset_candidates: int = _OFFSET_SEARCH_CANDIDATES,
+    expected_delays_ps=None,
+    expected_delay_tolerance_ps: float = 1e3,
+    offsets_file: str = None,
+    skip_opposite_files: bool = False,
 ):
     """Calculate and save cross-board timestamp differences to '.feather'.
 
@@ -2643,6 +2995,27 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
     itself a new stretch. Each stretch gets its own offset; with
     'centre_on_peak' every stretch's differences are saved relative to
     its own peak, so they can be histogrammed together.
+
+    Within a stretch the offset is located block by block (added
+    2026-12, work in progress - see docs/full_sensor_notes.md). The
+    offset is a whole number of half-cycles plus the difference of the
+    two boards' places on the half-cycle grid, and on real data that
+    place does not wander: it sits still to the tick and jumps, by 23 or
+    25 ticks on the B7d #28/#29 runs, after a pause in the acquisition.
+    The coincidence peak jumps with it - by the jump minus one 2.5 ns
+    step - so one offset for the whole stretch splits the peak in two.
+    A stretch is therefore cut wherever either board's grid moves, and
+    every block gets its own offset, search and entry in 'segments'.
+
+    The residual delay between the boards' photon times - where the
+    peak sits relative to the grid offset - has so far taken only three
+    values on #28/#29, 2.5 ns (one TDC clock period) apart. Passing them
+    as 'expected_delays_ps' tests those few places first, where a weak
+    lamp peak clears a far lower threshold than over a blind window; the
+    blind search runs if they hold nothing. Every run writes what it
+    located into '<name>_offsets.json' next to the '.feather', and
+    'offsets_file' takes that file back, so further pixel sets of the
+    same run skip the search and use the offsets of the strongest line.
 
     Every photon time is worked out relative to the first cycle of its
     own stretch. The counter has been running since the FPGA was
@@ -2769,6 +3142,39 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
         try when a measurement that should have a peak finds none. Every
         extra candidate costs one pass over the pooled photons. The
         default is 5.
+    expected_delays_ps : sequence of float, optional
+        Delays (in ps) the coincidence peak is expected at, relative to
+        the grid offset (phase plus whole half-cycles). They are tested
+        first, within +-'expected_delay_tolerance_ps' each, at the
+        'offset_candidates' most populated half-cycle lags - the most
+        populated one with half of the false-alarm budget, the others
+        sharing the rest; a peak found there is reported with
+        'offset_from' "expected delay" and counts as confirmed. The blind search runs only if none is found. On
+        B7d #28/#29 the peak has been seen at -47.4e3, -44.8e3 and
+        -42.3e3 ps (docs/full_sensor_notes.md); other boards, cables or
+        offset calibrations need their own values. The default is None,
+        in which case only the blind search runs.
+    expected_delay_tolerance_ps : float, optional
+        Half-width (in ps) of the range searched around each expected
+        delay. Per-pixel delays shift the peak by a few hundred ps, so
+        the default of 1e3 leaves room for them.
+    offsets_file : str, optional
+        Path to the '<name>_offsets.json' an earlier run on the same data
+        files wrote. Blocks made of the same files take their offset from
+        it and skip the search: the offset belongs to the acquisition,
+        not to the pixels, so the strongest line can locate it for the
+        weaker ones. The peak of another line can sit a few hundred ps
+        from that of the line that located it, so with 'centre_on_peak'
+        it lands near zero rather than at it. Blocks not in the file are
+        searched as usual. The default is None.
+    skip_opposite_files : bool, optional
+        Skip the files of the first board during which the second board
+        acquired in the other half of its cycle, told from the absolute
+        timestamps alone. They hold no coincidences, only accidentals at
+        the edges of the windows, so skipping them saves unpacking them
+        and changes the peak only by leaving out their accidentals.
+        Assumes both boards acquire during the same part of their cycle.
+        The default is False.
 
     Returns
     -------
@@ -2796,7 +3202,16 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
         'start_delay_ps' (how far apart the two acquisitions were
         started), 'file_drift' (how many files the two acquisitions
         drift apart over the run), and 'pair_counts' (number of
-        differences saved per pixel pair).
+        differences saved per pixel pair). Every entry of 'segments' is
+        one block of constant grid residue and also holds 'stretch' and
+        'block' (which one it is), 'grid_residue1_ticks' and
+        'grid_residue2_ticks' (where each board's acquisition starts sit
+        on the half-cycle grid), 'files_same_half', 'files_opposite_half'
+        and 'files_without_partner' (how the files of the first board
+        shared their cycles with the second board) and 'acquiring_together'
+        (the share of all its cycles that had a partner in the same
+        half-cycle). 'offsets_file' is the path of the
+        '<name>_offsets.json' written next to the '.feather'.
 
     Raises
     ------
@@ -2887,6 +3302,16 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
             "Pixels of the left half should be 0..255 and pixels of the "
             f"right half 256..511; got {bad_left} on the left and "
             f"{bad_right} on the right."
+        )
+
+    # Offsets located by an earlier run on the same files, read before
+    # anything heavy so that a wrong path fails at once
+    reuse_blocks = {}
+    if offsets_file is not None:
+        reuse_blocks = _load_offsets_file(offsets_file)
+        print(
+            f"\nOffsets of {len(reuse_blocks)} block(s) read from "
+            f"{offsets_file}; blocks made of the same files skip the search"
         )
 
     # Numbered '.feather' files are intermediate steps that a finished
@@ -3092,6 +3517,77 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
                 "acquisition."
             )
 
+    # Cut every stretch where either board's place on the half-cycle grid
+    # moves: the offset, and the coincidence peak with it, moves there
+    # too (see '_grid_blocks'). Each block is located and saved on its
+    # own, as the stretches were before.
+    keys1_all = _grid_keys(first_ticks1, increment)
+    keys2_all = _grid_keys(first_ticks2, increment)
+    block_pairs = []
+    for number, (part1, part2) in enumerate(segment_pairs):
+        shift_s = _frame_shift_s(
+            first_ticks1[part1],
+            mtimes1[part1],
+            first_ticks2[part2],
+            mtimes2[part2],
+        )
+        # the middle of every file, counted from each board's first one
+        times1 = (
+            (first_ticks1[part1] + last_ticks1[part1]) / 2.0
+            - first_ticks1[part1[0]]
+        ) * _ABS_TICK_PS
+        times2 = (
+            (first_ticks2[part2] + last_ticks2[part2]) / 2.0
+            - first_ticks2[part2[0]]
+        ) * _ABS_TICK_PS + shift_s * 1e12
+        file_ps = (
+            float(np.median(last_ticks1[part1] - first_ticks1[part1]))
+            * _ABS_TICK_PS
+        )
+        blocks = _grid_blocks(
+            times1,
+            keys1_all[part1],
+            times2,
+            keys2_all[part2],
+            increment,
+            merge_ps=file_ps / 2.0,
+        )
+        kept = [(b1, b2) for b1, b2 in blocks if b1.size and b2.size]
+        if len(blocks) > 1:
+            print(
+                f"\nStretch {number + 1}: the half-cycle grid moves "
+                f"{len(blocks) - 1} time(s), so it is located in "
+                f"{len(kept)} block(s) of its own:"
+            )
+            for b1, b2 in blocks:
+                if not (b1.size and b2.size):
+                    alone = b1 if b1.size else b2
+                    board = motherboard_number1 if b1.size else motherboard_number2
+                    print(
+                        f"    {alone.size} file(s) of {board} with no files "
+                        "of the other board on the same grid are left out"
+                    )
+                    continue
+                print(
+                    f"    {os.path.basename(files_all1[part1[b1[0]]])} ... "
+                    f"{os.path.basename(files_all1[part1[b1[-1]]])} "
+                    f"({b1.size} files, grid residue "
+                    f"{keys1_all[part1[b1[0]]] / 2:g} ticks) with "
+                    f"{os.path.basename(files_all2[part2[b2[0]]])} ... "
+                    f"{os.path.basename(files_all2[part2[b2[-1]]])} "
+                    f"({b2.size} files, grid residue "
+                    f"{keys2_all[part2[b2[0]]] / 2:g} ticks)"
+                )
+        for block_number, (b1, b2) in enumerate(kept):
+            block_pairs.append(
+                {
+                    "stretch": number + 1,
+                    "block": block_number + 1,
+                    "part1": part1[b1],
+                    "part2": part2[b2],
+                }
+            )
+
     delta_ts_path = os.path.join(path, "delta_ts_data")
     os.makedirs(delta_ts_path, exist_ok=True)
 
@@ -3117,7 +3613,9 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
     else:
         rungs = [min(float(scan_window), cap)]
 
-    def locate_segment(files1, ticks1, ends1, files2, ticks2, ends2):
+    def locate_segment(
+        files1, ticks1, ends1, files2, ticks2, ends2, reuse=None
+    ):
         """Find the board-to-board offset of one stretch of the run.
 
         Nothing is written here. Every stretch is located before any is
@@ -3136,6 +3634,10 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
             First and last absolute tick of each of 'files1'.
         ticks2, ends2 : numpy.ndarray
             First and last absolute tick of each of 'files2'.
+        reuse : dict, optional
+            What an earlier run saved for the same files, from
+            'offsets_file'. The default is None, in which case the
+            offset is searched for.
 
         Returns
         -------
@@ -3187,10 +3689,58 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
         # two boards make their own acquisition period from their own
         # clock, and the periods differ by parts in ten million - so the
         # bulk range is taken instead.
+        #
+        # Note (2026-12, B7d #28/#29 with a shared clock): no slow walk
+        # was seen. Each board's grid residue sat on one value to the
+        # tick over 500 files, and moved only in whole jumps (23 and 25
+        # ticks on 2026-12-21). The "wander" of a stretch was such a
+        # jump - 86 250 ps reported for 2026-12-21 stretch 2 is half of
+        # 23 ticks - and the median took the majority side of it. The
+        # stretch is now cut at every jump before this point (see
+        # '_grid_blocks'), so within a block the wander is that of the
+        # tick itself. The bulk range is kept as the measure: a slow
+        # walk on other hardware would still show in it.
         low_end, high_end = np.percentile(centred, [5, 95])
         wander = float(high_end - low_end) / 2.0 * _ABS_TICK_PS
         # even a steady phase is only known to the tick it was counted in
         phase_uncertainty_ps = max(wander, _ABS_TICK_PS / 2.0)
+
+        # An offset located earlier for the same files is taken as it
+        # is, once it is checked to sit on this block's grid
+        reused_outcome = None
+        if reuse is not None:
+            saved_epoch = float(reuse["delta_epoch_stretch_ps"])
+            off_grid = abs(
+                (saved_epoch - phase_ps + step_ps / 2) % step_ps - step_ps / 2
+            )
+            if (
+                int(reuse["ref1_tick"]) != ref1
+                or int(reuse["ref2_tick"]) != ref2
+                or off_grid > 2 * _ABS_TICK_PS
+            ):
+                print(
+                    "\n    the saved offset of these files does not fit "
+                    "their grid or their first ticks; searching instead"
+                )
+            else:
+                reused_outcome = {
+                    "cycle_lag_N": int(reuse["cycle_lag_N"]),
+                    "delta_epoch_ps": saved_epoch,
+                    "peak_offset_ps": float(reuse["peak_offset_ps"]),
+                    "peak_sigma_ps": float(reuse["peak_sigma_ps"]),
+                    "peak_significance": float(reuse["peak_significance"]),
+                    "peak_counts": float(reuse["peak_counts"]),
+                    "offset_from": (
+                        f"{reuse['offset_from']} (reused from "
+                        f"{os.path.basename(offsets_file)})"
+                    ),
+                    "search_window_ps": float(reuse["search_window_ps"]),
+                }
+                print(
+                    "\n    offset taken from the earlier run: N = "
+                    f"{reused_outcome['cycle_lag_N']}, found there from the "
+                    f"{reuse['offset_from']}"
+                )
 
         files_available = min(len(files1), len(files2))
         file_cap = files_available
@@ -3328,7 +3878,128 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
             keep_right = max(int(right.size * share), min(right.size, 1000))
             return left[:keep_left], right[:keep_right]
 
-        outcome = None
+        def test_expected_delays(pool_left, pool_right, pair_budget):
+            """Look for the peak at 'expected_delays_ps' only.
+
+            The half-cycle lags are counted with a tolerance that covers
+            the expected delays, so the coincidences themselves add to
+            the lag they belong to, and the most populated lags are then
+            tested only within 'expected_delay_tolerance_ps' of each
+            delay. That keeps the threshold to that of a few tens of
+            bins instead of tens of thousands.
+
+            The false-alarm budget of the test is not shared evenly
+            between the lags: the most populated one, which the pair
+            density has picked as the true lag in every block seen so
+            far, gets half of it and the others share the other half.
+            The order is fixed before any lag is tested, so the whole
+            test still fires on background with probability at most
+            '_PEAK_FALSE_ALARM' (a weighted Bonferroni split). Splitting
+            evenly over five lags left the 2026-12-21 peak (files 1-200)
+            at 4.7 sigma against 4.8 needed, while no other lag passed
+            2.8.
+
+            Parameters
+            ----------
+            pool_left, pool_right : numpy.ndarray
+                Pooled photon times of the two boards (ps), sorted.
+            pair_budget : float
+                Upper limit on the pairs the lag count looks at.
+
+            Returns
+            -------
+            dict or None
+                The outcome, as the blind search would give it, or None
+                if no lag has a peak at any expected delay.
+            """
+            expected = np.atleast_1d(
+                np.asarray(expected_delays_ps, dtype=float)
+            )
+            centre = float(expected.mean())
+            half = float(
+                np.ptp(expected) / 2
+                + expected_delay_tolerance_ps
+                + _EXPECTED_DELAY_SIDEBAND_PS
+            )
+            left, right = within_budget(pool_left, pool_right, half, pair_budget)
+            counts, lag_low = _locate_cycle_lag(
+                left,
+                right,
+                phase_ps + centre,
+                step_ps,
+                half,
+                _OFFSET_SEARCH_PAIRS_PER_BLOCK,
+            )
+            background = _local_background(counts)
+            significance = (counts - background) / np.sqrt(
+                np.maximum(background, 1.0)
+            )
+            order = [
+                int(lag)
+                for lag in np.argsort(significance)[::-1][
+                    : 4 * max(int(offset_candidates), 1)
+                ]
+                if counts[int(lag)] >= 10
+            ][: max(int(offset_candidates), 1)]
+            print(
+                "\n  testing the expected delays "
+                f"{', '.join(f'{d / 1e3:+.2f}' for d in expected)} ns "
+                f"(+-{expected_delay_tolerance_ps / 1e3:.2f} ns each) at the "
+                f"{len(order)} most populated lag(s)"
+            )
+            for rank, lag in enumerate(order):
+                if len(order) == 1:
+                    share = 1.0
+                elif rank == 0:
+                    share = 0.5
+                else:
+                    share = 0.5 / (len(order) - 1)
+                epoch = phase_ps + (lag_low + lag) * step_ps
+                differences = (
+                    _gather_within_window(
+                        pool_left,
+                        pool_right,
+                        epoch + centre,
+                        half,
+                        max_pairs=_PEAK_TEST_PAIR_LIMIT,
+                    )
+                    + centre
+                )
+                test = _peak_at_expected_delays(
+                    differences,
+                    expected,
+                    expected_delay_tolerance_ps,
+                    peak_bin_ps,
+                    false_alarm=_PEAK_FALSE_ALARM * share,
+                )
+                where = (
+                    f" at {test['position'] / 1e3:+.3f} ns, sigma "
+                    f"{test['sigma']:.0f} ps"
+                    if test["found"]
+                    else ""
+                )
+                print(
+                    f"    N={lag_low + lag}: {counts[lag]} pairs; best "
+                    f"{_EXPECTED_DELAY_BOX_BINS}-bin box "
+                    f"{test['statistic']:.1f} sigma above the background "
+                    f"(needs {test['needed']:.1f}){where}"
+                )
+                if test["found"]:
+                    return {
+                        "cycle_lag_N": int(lag_low + lag),
+                        "delta_epoch_ps": float(epoch),
+                        "peak_offset_ps": float(test["position"]),
+                        "peak_sigma_ps": float(test["sigma"]),
+                        "peak_significance": float(test["statistic"]),
+                        "peak_counts": float(test["in_peak"]),
+                        "offset_from": "expected delay",
+                        "search_window_ps": half,
+                    }
+            print("    no peak at the expected delays; the blind search follows")
+            return None
+
+        # an offset taken from 'offsets_file' needs no search at all
+        outcome = reused_outcome
         fallback = None
         left_pool = right_pool = None
         number_of_files = 0
@@ -3418,7 +4089,30 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
                         "the run, and the offset may be wrong."
                     )
 
-            for window in rungs:
+            # the expected delays first: a weak peak clears the threshold
+            # of a few places far more easily than that of a whole window
+            ladder = rungs
+            if expected_delays_ps is not None:
+                outcome = test_expected_delays(
+                    left_pool, right_pool, pair_budget
+                )
+                if outcome is not None:
+                    break
+                # A weak peak at an expected delay needs every file of
+                # the block more than a blind search over the part pooled
+                # so far, which costs far more: the pool is grown first,
+                # and the blind search runs once it is complete.
+                if (
+                    number_of_files < file_cap
+                    and photon_cap < _OFFSET_SEARCH_PHOTON_MAX
+                ):
+                    print(
+                        "    - more files are pooled before the blind "
+                        "search is tried"
+                    )
+                    ladder = []
+
+            for window in ladder:
                 left, right = within_budget(
                     left_pool, right_pool, window, pair_budget
                 )
@@ -3793,11 +4487,48 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
         right_low = (ticks2 - ref2).astype(np.float64) * _ABS_TICK_PS - margin
         right_high = (ends2 - ref2).astype(np.float64) * _ABS_TICK_PS + margin
 
+        # How each file of the first board shared its cycles with the
+        # second board, from the absolute timestamps alone. Each board
+        # picks the half of its cycle it acquires in anew at every file
+        # start, so a file whose partner picked the other half holds no
+        # coincidences however well the two files overlap in time - a
+        # quarter of the files on the laptop run of 2026-12-22.
+        offset_ticks = save_centre_ps / _ABS_TICK_PS
+        cycles2 = np.sort(
+            np.concatenate(
+                [_read_absolute_timestamps(f, timestamps) - ref2 for f in files2]
+            )
+        )
+        shared = np.zeros(len(files1))
+        opposite = np.zeros(len(files1))
+        cycles_in = np.zeros(len(files1))
+        for number, file1 in enumerate(files1):
+            cycles1 = _read_absolute_timestamps(file1, timestamps) - ref1
+            shared[number], opposite[number] = _half_cycle_agreement(
+                cycles1, cycles2, offset_ticks, increment
+            )
+            cycles_in[number] = cycles1.size
+        del cycles2
+        files_same = int(np.sum(shared >= 0.5))
+        files_opposite = int(np.sum(opposite >= 0.5))
+        files_alone = len(files1) - files_same - files_opposite
+        acquiring_together = float(
+            np.sum(shared * cycles_in) / max(cycles_in.sum(), 1.0)
+        )
+        print(
+            f"    {files_same} of {len(files1)} files of "
+            f"{motherboard_number1} share the half-cycle of "
+            f"{motherboard_number2}, {files_opposite} acquire in the other "
+            f"half and {files_alone} have no partner cycles: the two boards "
+            f"acquire together {100 * acquiring_together:.0f} % of the time"
+        )
+
         # Files of the second board already unpacked, so that a file
         # shared by two consecutive files of the first board is unpacked
         # once
         right_cache = {}
         without_partner = 0
+        skipped_opposite = 0
 
         for file_number, file1 in enumerate(
             tqdm(files1, desc="Calculating and saving delta ts")
@@ -3820,6 +4551,11 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
                 (right_high >= reach_low) & (right_low <= reach_high)
             ):
                 without_partner += 1
+                continue
+            if skip_opposite_files and shared[file_number] < (
+                _SHARED_HALF_CYCLE_MIN
+            ):
+                skipped_opposite += 1
                 continue
 
             left_now, _ = _unpack_board_file(
@@ -3926,6 +4662,13 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
                 f"{motherboard_number2} was not acquiring and hold no "
                 "coincidences; they were not unpacked"
             )
+        if skipped_opposite:
+            print(
+                f"\n{skipped_opposite} of {len(files1)} files of "
+                f"{motherboard_number1} were acquired while "
+                f"{motherboard_number2} acquired in the other half of its "
+                "cycle and were skipped ('skip_opposite_files')"
+            )
 
         result = {
             "files1": len(files1),
@@ -3938,6 +4681,23 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
             "phase_wander_ps": float(phase_uncertainty_ps),
             "start_delay_ps": float(start_delay_ps),
             "file_drift": int(file_drift),
+            "files_same_half": files_same,
+            "files_opposite_half": files_opposite,
+            "files_without_partner": files_alone,
+            "acquiring_together": acquiring_together,
+            "files_skipped_opposite_half": int(skipped_opposite),
+            # what 'offsets_file' needs to take this block up again: the
+            # offset in the block's own frame and the ticks that frame is
+            # counted from, and the files it was found for
+            "ref1_tick": int(ref1),
+            "ref2_tick": int(ref2),
+            "delta_epoch_stretch_ps": float(delta_epoch_ps),
+            "files_key": [
+                os.path.basename(files1[0]),
+                os.path.basename(files1[-1]),
+                os.path.basename(files2[0]),
+                os.path.basename(files2[-1]),
+            ],
         }
         # 'outcome' carries the offset in the stretch's own frame; the
         # reported one is on the board's counter
@@ -3945,15 +4705,34 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
         result.update(outcome)
         return result
 
-    # Locate every stretch first, and only then decide which to save
+    # Locate every block first, and only then decide which to save. A
+    # block is a stretch, or the part of one between two moves of the
+    # half-cycle grid (see '_grid_blocks').
     located = []
     dark_error = None
-    for number, (part1, part2) in enumerate(segment_pairs):
-        if len(segment_pairs) > 1:
+
+    def label(entry):
+        return f"stretch {entry['stretch']}, block {entry['block']}"
+
+    for entry in block_pairs:
+        part1, part2 = entry["part1"], entry["part2"]
+        if len(block_pairs) > 1:
             print(
-                f"\n> > > Stretch {number + 1} of {len(segment_pairs)}: "
+                f"\n> > > {label(entry).capitalize()} "
+                f"({len(located) + 1} of {len(block_pairs)}): "
                 f"{part1.size} files of {motherboard_number1} and "
                 f"{part2.size} of {motherboard_number2} < < <"
+            )
+        files_key = (
+            os.path.basename(files_all1[part1[0]]),
+            os.path.basename(files_all1[part1[-1]]),
+            os.path.basename(files_all2[part2[0]]),
+            os.path.basename(files_all2[part2[-1]]),
+        )
+        if reuse_blocks and files_key not in reuse_blocks:
+            print(
+                "    these files are not a block of the offsets file; the "
+                "offset is searched for"
             )
         try:
             located.append(
@@ -3964,51 +4743,54 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
                     [files_all2[i] for i in part2],
                     first_ticks2[part2],
                     last_ticks2[part2],
+                    reuse=reuse_blocks.get(files_key),
                 )
             )
         except _DarkStretchError as exc:
-            # one dark stretch does not spoil the others; with nothing
+            # one dark block does not spoil the others; with nothing
             # else to save, the reason is the most useful error to give
-            if len(segment_pairs) == 1:
+            if len(block_pairs) == 1:
                 raise
             print(f"    {exc}")
             dark_error = exc
             located.append(None)
         if located[-1] is None:
             print(
-                f"    stretch {number + 1} gave no offset and is left out "
-                "of the result"
+                f"    {label(entry)} gave no offset and is left out of the "
+                "result"
             )
 
-    # A stretch whose offset came from the pair density has its
+    # A block whose offset came from the pair density has its
     # differences centred on a guess, so its peak - if it has one - is
     # not at zero and its accidentals are not centred either. On its own
     # that is a null measurement and worth saving. Together with a
-    # stretch that does have a peak it is only dilution, and the two
+    # block that does have a peak it is only dilution, and the two
     # cannot be told apart afterwards inside one '.feather', so the
-    # unconfirmed ones are left out.
+    # unconfirmed ones are left out. A peak found at an expected delay
+    # counts as confirmed, as does one taken over from 'offsets_file'
+    # that was confirmed there.
     confirmed = [
         number
         for number, found in enumerate(located)
         if found is not None
-        and found["outcome"]["offset_from"] == "coincidence peak"
+        and _is_confirmed(found["outcome"]["offset_from"])
     ]
     if confirmed and len(confirmed) < sum(
         1 for found in located if found is not None
     ):
-        left_out_stretches = [
+        left_out_blocks = [
             number
             for number, found in enumerate(located)
             if found is not None and number not in confirmed
         ]
         print(
-            f"\n! ! ! {len(confirmed)} of {len(segment_pairs)} stretches "
-            "have a confirmed coincidence peak. The differences of stretch"
-            f"(es) {[n + 1 for n in left_out_stretches]} are NOT saved: "
-            "their offset came from the pair density, so they would only "
-            "add accidentals at an unknown offset to the same table, and "
-            "nothing could separate them afterwards. Reduce them on their "
-            "own if you want them ! ! !"
+            f"\n! ! ! {len(confirmed)} of {len(block_pairs)} blocks have a "
+            "confirmed coincidence peak. The differences of "
+            f"{', '.join(label(block_pairs[n]) for n in left_out_blocks)} "
+            "are NOT saved: their offset came from the pair density, so "
+            "they would only add accidentals at an unknown offset to the "
+            "same table, and nothing could separate them afterwards. Reduce "
+            "them on their own if you want them ! ! !"
         )
         to_save = confirmed
     else:
@@ -4019,14 +4801,21 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
 
     segment_results = []
     for number in to_save:
-        if len(segment_pairs) > 1:
+        if len(block_pairs) > 1:
             print(
-                f"\n> > > Saving stretch {number + 1} of "
-                f"{len(segment_pairs)} < < <"
+                f"\n> > > Saving {label(block_pairs[number])} "
+                f"({number + 1} of {len(block_pairs)}) < < <"
             )
         saved_before = sum(pair_counts.values())
         outcome = save_segment(located[number])
-        outcome["stretch"] = number + 1
+        outcome["stretch"] = block_pairs[number]["stretch"]
+        outcome["block"] = block_pairs[number]["block"]
+        outcome["grid_residue1_ticks"] = float(
+            keys1_all[block_pairs[number]["part1"][0]] / 2.0
+        )
+        outcome["grid_residue2_ticks"] = float(
+            keys2_all[block_pairs[number]["part2"][0]] / 2.0
+        )
         outcome["differences_saved"] = int(
             sum(pair_counts.values()) - saved_before
         )
@@ -4057,19 +4846,56 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
     else:
         print("File wasn't generated. Check input parameters.")
 
+    # What was located, next to the '.feather': for 'offsets_file' in
+    # later runs on the same files, and as the record of which offset
+    # every block of the table was saved around
+    offsets_path = os.path.join(
+        delta_ts_path, f"{out_file_name}_offsets.json"
+    )
+    with open(offsets_path, "w", encoding="utf-8") as handle:
+        json.dump(
+            {
+                "pixels": [list(map(int, pixels_left)),
+                           list(map(int, pixels_right))],
+                "motherboards": [motherboard_number1, motherboard_number2],
+                "timestamps": int(timestamps),
+                "cycle_ticks": int(increment),
+                "expected_delays_ps": (
+                    None
+                    if expected_delays_ps is None
+                    else [float(d) for d in np.atleast_1d(expected_delays_ps)]
+                ),
+                "blocks": [
+                    {
+                        key: (
+                            float(value)
+                            if isinstance(value, (float, np.floating))
+                            else value
+                        )
+                        for key, value in part.items()
+                    }
+                    for part in segment_results
+                ],
+            },
+            handle,
+            indent=2,
+        )
+    print(f"    the located offsets are saved as {offsets_path}")
+
     if len(segment_results) > 1:
-        print("\nWhat every saved stretch came to:")
+        print("\nWhat every saved block came to:")
         for part in segment_results:
             print(
-                f"    stretch {part['stretch']}: Delta_epoch "
-                f"{part['refined_epoch_ps'] / 1e12:.9f} s from the "
-                f"{part['offset_from']}, peak sigma "
+                f"    stretch {part['stretch']}, block {part['block']}: "
+                f"Delta_epoch {part['refined_epoch_ps'] / 1e12:.9f} s from "
+                f"the {part['offset_from']}, peak sigma "
                 f"{part['peak_sigma_ps']:.0f} ps, "
-                f"{part['differences_saved']} differences saved"
+                f"{part['differences_saved']} differences saved, boards "
+                f"acquiring together {100 * part['acquiring_together']:.0f} %"
             )
 
-    # The values of the stretch that yielded the most differences are
-    # reported at the top level, with every stretch in 'segments'
+    # The values of the block that yielded the most differences are
+    # reported at the top level, with every block in 'segments'
     largest = max(
         segment_results, key=lambda part: part["differences_saved"]
     )
@@ -4079,6 +4905,7 @@ def calculate_and_save_timestamp_differences_full_sensor_alt_clean(
         "cycle_ps": float(cycle_ps),
         "segments": segment_results,
         "pair_counts": pair_counts,
+        "offsets_file": offsets_path,
     }
     for key in (
         "cycle_lag_N",
