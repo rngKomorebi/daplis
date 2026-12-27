@@ -1,9 +1,16 @@
 name: Tests
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  # publish.yml runs this whole workflow as its release gate.
+  workflow_call:
 
 concurrency:
-  group: tests-${{ github.ref }}
+  # github.workflow is the caller's name when the release workflow calls
+  # this, so the release gate and the ordinary run do not cancel each other.
+  group: tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -1267,11 +1267,14 @@ def plot_sensor_population_full_sensor(
     return fig_rates, fig_photons
 
 
-def unpickle_plot(plot_pickle_file: str) -> dict:
-    """Unpickle a saved figure and return plot data.
+def unpickle_plot(plot_pickle_file: str) -> tuple:
+    """Unpickle a saved figure and return it with its plot data.
 
     Load a pickled figure with the sensor population plot, extract and
-    return the plot data.
+    return the plot data. The figure comes back exactly as it was saved,
+    with every element editable (see 'utils.load_figure'), so a font size,
+    a colour or the axis limits are changed on it without replotting;
+    'utils.restyle_figure' does the common changes in one call.
 
     .. warning::
         Loading a pickle runs whatever code it holds. Open only the
@@ -1289,23 +1292,24 @@ def unpickle_plot(plot_pickle_file: str) -> dict:
     tuple
         A tuple containing:
         - fig (matplotlib.figure.Figure): The unpickled figure object.
-        - plot_data (dict): A dictionary with keys "Histogram" and
-        "Fit_{i}" (for i >= 1), where each value is a tuple of x and y
-        data for the corresponding line plot.
+        - plot_data (dict): A dictionary with keys "Plot" (the sensor
+        population) and "Fit_{i}" (for i >= 1, any further lines), where
+        each value is a tuple of x and y data for the line.
+        - legend_labels (str): The legend entries, one per line; only
+        when the figure has a legend.
 
     Raises
     ------
     FileNotFoundError
-        If the specified pickle file does not exist, a FileNotFoundError
-        is raised and an error message is printed.
+        If the specified pickle file does not exist.
+
+    Examples
+    --------
+    >>> fig, data, labels = unpickle_plot("x_rates.pickle")
+    >>> utils.restyle_figure(fig, legend_fontsize=12)
+    >>> fig.savefig("x_rates_small_legend.png")
     """
-    try:
-        with open(plot_pickle_file, "rb") as f:
-            fig = pickle.load(f)
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Pickled plot '{plot_pickle_file}' was not found"
-        ) from exc
+    fig = utils.load_figure(plot_pickle_file)
 
     # Pack the data into a dictionary, first is the histogram, others
     # are the fits

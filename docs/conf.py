@@ -25,8 +25,8 @@ copyright = "2024, Sergei Kulkov"
 author = "Sergei Kulkov"
 
 # The full version, including alpha/beta/rc tags. Read from the installed
-# distribution rather than hardcoded: setuptools_scm derives the version from
-# the git tag, so there is no version string in the source tree to copy here.
+# distribution rather than hardcoded: the package takes it from CHANGELOG.md
+# (src/daplis/_version.py), so there is no version string to copy here.
 from importlib.metadata import PackageNotFoundError  # noqa: E402
 from importlib.metadata import version as _version  # noqa: E402
 

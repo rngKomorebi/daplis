@@ -11,6 +11,15 @@ functions:
     * apply_mask - Apply a mask to the given data based on the
     daughterboard and motherboard numbers.
 
+    * load_figure - Load a pickled figure as it was saved, with every
+    element editable.
+
+    * restyle_figure - Change font sizes, line widths or the size of a
+    finished figure without replotting it.
+
+    * legend_outside - Move a legend out of the axes, growing the figure
+    so the plot frame keeps its size.
+
     * unpickle_plot - Unpickle and display a matplotlib figure based on
     the specified type.
 
@@ -93,6 +102,369 @@ def apply_mask(
     return mask
 
 
+class _MissingClass:
+    """Stand-in for a pickled object whose class cannot be imported.
+
+    Takes whatever arguments and state the pickle gives it, so the rest of
+    the figure still loads.
+    """
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+
+class _FigureUnpickler(pickle.Unpickler):
+    """Unpickler that puts stand-ins in place of classes it cannot import.
+
+    A figure carries whatever styling was in use when it was saved, for
+    example the komorebi_mpl layout engine. Such objects only arrange the
+    figure; the artists (lines, bars, legend, labels) are plain matplotlib
+    and load whatever is installed.
+    """
+
+    def find_class(self, module, name):
+        try:
+            return super().find_class(module, name)
+        except (ImportError, AttributeError):
+            return type(name, (_MissingClass,), {"__module__": module})
+
+
+def _adopt_into_pyplot(fig):
+    """Give a figure built without pyplot a pyplot window and number.
+
+    Figures made with 'plt.figure' come back registered with pyplot by
+    matplotlib itself. A figure built from the 'Figure' class (as the fits
+    made with show=False are) does not, so 'plt.show' would skip it.
+    matplotlib has no public call for this; these are the calls its own
+    'Figure.__setstate__' makes for a pyplot figure.
+    """
+    from matplotlib import _pylab_helpers
+    from matplotlib import pyplot as plt
+
+    try:
+        num = max(plt.get_fignums(), default=0) + 1
+        manager = plt._get_backend_mod().new_figure_manager_given_figure(
+            num, fig
+        )
+        _pylab_helpers.Gcf._set_new_active_manager(manager)
+        # As for an unpickled pyplot figure: Jupyter shows it at cell end
+        plt.draw_if_interactive()
+    except Exception:  # private API moved: the figure still saves and edits
+        pass
+
+
+def load_figure(pickle_file) -> matplotlib.figure.Figure:
+    """Load a pickled figure exactly as it was saved, ready to edit.
+
+    Every element of the figure comes back with all its properties: axes,
+    lines, bars, legend, labels, ticks, colours, font sizes, the figure
+    size and the layout engine. Change any of them on the returned figure
+    and save it again; nothing has to be replotted. 'restyle_figure' does
+    the common changes (font sizes, line widths, figure size) in one call.
+
+    .. warning::
+        Loading a pickle runs whatever code it holds. Open only the
+        '.pkl' files this package wrote for you, never one received
+        from someone else.
+
+    Parameters
+    ----------
+    pickle_file : str or file-like
+        Path to the '.pkl'/'.pickle' file, or an open binary file.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure, registered with pyplot, so 'plt.show()' and the
+        interactive windows of VS Code or Jupyter display it.
+
+    Raises
+    ------
+    FileNotFoundError
+        If there is no such file.
+
+    Notes
+    -----
+    Objects whose package is not installed here (a style package such as
+    komorebi_mpl, say) are replaced by inert stand-ins; a layout engine
+    replaced this way is removed, and the axes stay where they were saved.
+
+    Examples
+    --------
+    >>> fig = utils.load_figure("results/sensor_population/x_rates.pickle")
+    >>> ax = fig.axes[0]
+    >>> for text in ax.get_legend().get_texts():
+    ...     text.set_fontsize(12)
+    >>> ax.set_xlim(100, 200)
+    >>> fig.savefig("x_rates_zoom.png")
+    """
+    if hasattr(pickle_file, "read"):
+        fig = _FigureUnpickler(pickle_file).load()
+    else:
+        try:
+            with open(pickle_file, "rb") as f:
+                fig = _FigureUnpickler(f).load()
+        except FileNotFoundError as exc:
+            raise FileNotFoundError(
+                f"Pickled plot '{pickle_file}' was not found"
+            ) from exc
+
+    if isinstance(getattr(fig, "_layout_engine", None), _MissingClass):
+        fig._layout_engine = None
+    if getattr(fig.canvas, "manager", None) is None:
+        _adopt_into_pyplot(fig)
+    return fig
+
+
+def restyle_figure(
+    fig,
+    *,
+    legend_fontsize: float | None = None,
+    label_fontsize: float | None = None,
+    tick_fontsize: float | None = None,
+    title_fontsize: float | None = None,
+    linewidth: float | None = None,
+    figsize: tuple | None = None,
+):
+    """Change common style settings of a finished figure in place.
+
+    Meant for a figure from 'load_figure' (or any unpickling function), so
+    that a font size or line width is changed without replotting. Every
+    axes of the figure is changed; options left at None are not touched.
+    For anything else, change the element itself, e.g.
+    'fig.axes[0].lines[1].set_color("k")'.
+
+    Parameters
+    ----------
+    fig : matplotlib.figure.Figure
+        The figure to change.
+    legend_fontsize : float, optional
+        Font size of the legend entries and the legend title.
+    label_fontsize : float, optional
+        Font size of the x and y axis labels.
+    tick_fontsize : float, optional
+        Font size of the tick labels.
+    title_fontsize : float, optional
+        Font size of the axes titles and the figure suptitle.
+    linewidth : float, optional
+        Width of every plotted line (not of the axes frame).
+    figsize : tuple of float, optional
+        New figure size in inches, (width, height).
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The same figure, for chaining.
+
+    Examples
+    --------
+    >>> fig = utils.load_figure("results/fits/x_fit.pkl")
+    >>> utils.restyle_figure(fig, legend_fontsize=10, tick_fontsize=14)
+    >>> fig.savefig("x_fit_small_legend.png")
+    """
+    legends = [ax.get_legend() for ax in fig.axes] + list(fig.legends)
+    for legend in legends:
+        if legend is None or legend_fontsize is None:
+            continue
+        for text in legend.get_texts():
+            text.set_fontsize(legend_fontsize)
+        legend.get_title().set_fontsize(legend_fontsize)
+
+    for ax in fig.axes:
+        if label_fontsize is not None:
+            ax.xaxis.label.set_fontsize(label_fontsize)
+            ax.yaxis.label.set_fontsize(label_fontsize)
+        if tick_fontsize is not None:
+            ax.tick_params(axis="both", which="both", labelsize=tick_fontsize)
+        if title_fontsize is not None:
+            for loc in ("title", "_left_title", "_right_title"):
+                title = getattr(ax, loc, None)
+                if title is not None:
+                    title.set_fontsize(title_fontsize)
+        if linewidth is not None:
+            for line in ax.lines:
+                line.set_linewidth(linewidth)
+
+    suptitle = getattr(fig, "_suptitle", None)
+    if title_fontsize is not None and suptitle is not None:
+        suptitle.set_fontsize(title_fontsize)
+    if figsize is not None:
+        fig.set_size_inches(figsize, forward=True)
+    return fig
+
+
+def _frame_size_in(fig, ax):
+    """Width and height of the axes frame in inches, after a fresh draw."""
+    fig.canvas.draw()
+    pos = ax.get_position()
+    width, height = fig.get_size_inches()
+    return pos.width * width, pos.height * height
+
+
+def legend_outside(
+    fig,
+    ax=None,
+    side: str = "right",
+    keep_frame: bool = True,
+    **legend_kwargs,
+):
+    """Move a legend out of the axes, next to the frame or below it.
+
+    For a legend that covers the data wherever it sits. The legend keeps
+    its entries, font size and title. A layout engine keeps everything on
+    the canvas, so with the figure size unchanged the plot frame would
+    shrink to make room; with 'keep_frame' the figure grows by the space
+    the legend needs instead, and the frame keeps its size.
+
+    Parameters
+    ----------
+    fig : matplotlib.figure.Figure
+        The figure, e.g. from 'load_figure' or an unpickling function.
+    ax : matplotlib.axes.Axes, optional
+        The axes whose legend moves. The default is the first axes.
+    side : {"right", "bottom"}, optional
+        Where the legend goes: right of the frame, top-aligned with it, or
+        below the axis label, centred. The default is "right".
+    keep_frame : bool, optional
+        Grow the figure so the plot frame keeps its size. The default is
+        True. With False the figure size stays and the frame shrinks.
+    **legend_kwargs
+        Passed to 'ax.legend', e.g. ncols=3 or fontsize="small". Below the
+        plot the entries go side by side unless 'ncols' is given.
+
+    Returns
+    -------
+    matplotlib.legend.Legend
+        The new legend.
+
+    Notes
+    -----
+    A figure that grows no longer has the size of the other figures of
+    the style, so it no longer lines up with them side by side.
+
+    Examples
+    --------
+    >>> fig, data, labels = sensor_plot.unpickle_plot("x_rates.pickle")
+    >>> utils.legend_outside(fig, side="right")
+    >>> fig.savefig("x_rates_legend_right.png")
+    """
+    from matplotlib import layout_engine, transforms
+
+    if side not in ("right", "bottom"):
+        raise ValueError("side should be 'right' or 'bottom'")
+    if ax is None:
+        ax = fig.axes[0]
+    old = ax.get_legend()
+    if old is None:
+        raise ValueError("These axes have no legend to move")
+
+    handles = list(old.legend_handles)
+    labels = [text.get_text() for text in old.get_texts()]
+    kwargs = {
+        "fontsize": old.get_texts()[0].get_fontsize(),
+        "title": old.get_title().get_text() or None,
+        "ncols": len(labels) if side == "bottom" else getattr(old, "_ncols", 1),
+    }
+    kwargs.update(legend_kwargs)
+
+    # Engines that place the frame where 'subplots_adjust' says (komorebi,
+    # or none at all) get the room set as margins, in inches; engines that
+    # rearrange everything themselves (constrained, tight) get a larger
+    # canvas until the frame is back to its size
+    engine = fig.get_layout_engine()
+    by_margins = engine is None or (
+        engine.adjust_compatible
+        and not isinstance(engine, layout_engine.TightLayoutEngine)
+    )
+
+    # How far the ticks and labels reach past the frame: the legend is
+    # anchored just beyond them, whatever size the frame takes
+    old.set_visible(False)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    width, height = fig.get_size_inches()
+    dpi = fig.dpi
+    pos = ax.get_position()
+    frame = ax.get_window_extent(renderer)
+    deco = ax.get_tightbbox(renderer)
+    fontsize = kwargs["fontsize"]
+    gap_pt = 0.5 * fontsize if isinstance(fontsize, (int, float)) else 10.0
+    if side == "right":
+        reach_pt = (deco.x1 - frame.x1) * 72 / dpi + gap_pt
+        offset = transforms.offset_copy(
+            ax.transAxes, fig=fig, x=reach_pt, units="points"
+        )
+        anchor = {"loc": "upper left", "bbox_to_anchor": (1, 1)}
+    else:
+        reach_pt = (frame.y0 - deco.y0) * 72 / dpi + gap_pt
+        offset = transforms.offset_copy(
+            ax.transAxes, fig=fig, y=-reach_pt, units="points"
+        )
+        anchor = {"loc": "upper center", "bbox_to_anchor": (0.5, 0)}
+
+    legend = ax.legend(
+        handles, labels, bbox_transform=offset, borderaxespad=0,
+        **anchor, **kwargs,
+    )
+    # Below the plot: as many columns as fit across the figure
+    if side == "bottom" and "ncols" not in legend_kwargs:
+        while (
+            kwargs["ncols"] > 1
+            and legend.get_window_extent(renderer).width
+            > width * dpi - 2 * gap_pt * dpi / 72
+        ):
+            kwargs["ncols"] -= 1
+            legend = ax.legend(
+                handles, labels, bbox_transform=offset, borderaxespad=0,
+                **anchor, **kwargs,
+            )
+
+    if by_margins:
+        # Space the legend needs past the canvas edge, in inches
+        box = legend.get_window_extent(renderer)
+        reach_in = reach_pt / 72
+        gap_in = gap_pt / 72
+        left, right = pos.x0 * width, pos.x1 * width
+        bottom, top = pos.y0 * height, pos.y1 * height
+        if side == "right":
+            over = right + reach_in + box.width / dpi + gap_in - width
+        else:
+            over = reach_in + box.height / dpi + gap_in - bottom
+        over = max(over, 0.0)
+        if keep_frame and side == "right":
+            width += over
+        elif keep_frame:
+            height += over
+            bottom, top = bottom + over, top + over
+        elif side == "right":
+            right -= over
+        else:
+            bottom += over
+        fig.set_size_inches(width, height)
+        fig.subplots_adjust(
+            left=left / width, right=right / width,
+            bottom=bottom / height, top=top / height,
+        )
+    elif keep_frame:
+        frame_before = (pos.width * width, pos.height * height)
+        # The margins scale with the figure, so the frame does not grow
+        # inch for inch with it: step by the measured rate instead
+        rate = [1.0, 1.0]
+        for _ in range(12):
+            now = _frame_size_in(fig, ax)
+            short = [frame_before[i] - now[i] for i in (0, 1)]
+            if max(abs(s) for s in short) < 0.005:
+                break
+            size = list(fig.get_size_inches())
+            step = [short[i] / max(rate[i], 0.05) for i in (0, 1)]
+            fig.set_size_inches(size[0] + step[0], size[1] + step[1])
+            after = _frame_size_in(fig, ax)
+            for i in (0, 1):
+                if abs(step[i]) > 1e-6:
+                    rate[i] = max((after[i] - now[i]) / step[i], 0.05)
+    return legend
+
+
 def unpickle_plot(path: str, plot_type: str, interactive: bool = True) -> list:
     """Unpickle and display a matplotlib figure.
 
@@ -147,8 +519,7 @@ def unpickle_plot(path: str, plot_type: str, interactive: bool = True) -> list:
 
     figures = []
     for pickled in pickles:
-        with open(pickled, "rb") as file:
-            fig = pickle.load(file)
+        fig = load_figure(pickled)
         fig.show()
         figures.append(fig)
     return figures

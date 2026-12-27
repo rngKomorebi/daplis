@@ -17,16 +17,9 @@ To change the daplis default look, either edit ``_DEFAULT_STYLE`` below or edit
 ``komorebi_mpl/styles/daplis.mplstyle``.
 """
 
-from importlib.metadata import PackageNotFoundError
-from importlib.metadata import version as _version
-
-#: Package version, taken from the installed distribution metadata. There is no
-#: version string in the source tree - setuptools_scm derives it from the git
-#: tag at build time, so this is the single place to read it back from.
-try:
-    __version__ = _version("daplis")
-except PackageNotFoundError:  # running from a source tree, not installed
-    __version__ = "0.0.0.dev0"
+# The version is read from CHANGELOG.md - its newest numbered heading - by
+# _version.py, and never edited by hand, here or anywhere else.
+from ._version import __version__  # noqa: F401
 
 # Name of the registered komorebi_mpl style applied on import. Rewrite freely.
 _DEFAULT_STYLE = "daplis"

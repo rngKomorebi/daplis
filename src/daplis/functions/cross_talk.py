@@ -1457,31 +1457,42 @@ def zero_to_cross_talk_plot(
 
 def unpickle_cross_talk(
     pkl_file: str,
+    return_fig: bool = False,
 ):
     """Unpickle a saved cross-talk plot and return data.
 
-    Load the pickled '.pkl' file with the figure, return the figure,
-    extract the data points and errorbars for y and return them.
+    Load the pickled '.pkl' file with the figure, extract the data points
+    and errorbars for y and return them, and the figure if asked. The
+    figure comes back exactly as it was saved, with every element
+    editable (see 'utils.load_figure').
+
+    .. warning::
+        Loading a pickle runs whatever code it holds. Open only the
+        '.pkl' files this package wrote for you, never one received
+        from someone else.
 
     Parameters
     ----------
     pkl_file : str
         Absolute path to the '.pkl' file with the cross-talk plot.
+    return_fig : bool, optional
+        Return the figure as well, first: (fig, x, y, yerr). The default
+        is False, which returns (x, y, yerr) as before.
 
     Returns
     -------
-    tuple of numpy.ndarray
-        A tuple containing three numpy arrays:
+    tuple
+        Three numpy arrays, preceded by the figure if 'return_fig':
+        - fig : matplotlib.figure.Figure (only with return_fig=True)
         - x : ndarray
             The x-coordinates of the data points.
         - y : ndarray
             The y-coordinates of the data points.
         - yerr : ndarray
-            The y-error values associated with each data point.
+            The y-error values associated with each data point; zeros
+            where the plot has no error bar.
     """
-    # Read the '.pkl' file
-    with open(pkl_file, "rb") as f:
-        fig = pickle.load(f)
+    fig = utils.load_figure(pkl_file)
 
     # Get the axes
     ax = fig.gca()
@@ -1491,6 +1502,7 @@ def unpickle_cross_talk(
 
     # Loop through the children to find the LineCollection (error bars)
     # and Line2D (data points)
+    error_lines = None
     for child in children:
         if isinstance(child, matplotlib.collections.LineCollection):
             error_lines = child
@@ -1499,11 +1511,12 @@ def unpickle_cross_talk(
             y = child.get_ydata()
 
     # Check if error_lines is found and extract data
-    if error_lines:
+    if error_lines is not None:
         # Extract error bar line segments
         segments = error_lines.get_segments()
     else:
         print("No error bars found.")
+        segments = []
 
     # Recalculate the error for y from the pickled data
     # yerr = [(x[1][1] - y) for (x, y) in zip(segments, y)]
@@ -1514,4 +1527,6 @@ def unpickle_cross_talk(
         if seg.size > 0:
             yerr[i] = seg[1][1] - y_slice
 
+    if return_fig:
+        return fig, x, y, yerr
     return x, y, yerr

@@ -6,9 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [Unreleased]
+## [2.0.0] - 2026-12-16
 
 ### Added
+
+- `utils.load_figure`: loads a pickled figure exactly as it was saved, every
+  element editable, so a font size, colour or axis limit is changed without
+  replotting. All unpickling functions (`sensor_plot.unpickle_plot`,
+  `delta_t.unpickle_plot`, `fits.unpickle_fit`,
+  `cross_talk.unpickle_cross_talk`, `utils.unpickle_plot`) now go through it.
+
+  - A figure built without pyplot (the fits made with `show=False`) comes
+    back registered with pyplot, so `plt.show()` and the interactive windows
+    display it.
+  - A figure saved with a style package that is not installed (the
+    komorebi_mpl layout engine, say) still loads; the missing layout engine
+    is dropped and the axes stay where they were saved.
+
+- `utils.restyle_figure`: changes the legend, axis-label, tick and title font
+  sizes, the line widths and the figure size of a finished figure in one call.
+
+- `utils.legend_outside`: moves a legend that covers the data out of the axes,
+  right of the frame or below it, keeping its entries, font size and title. The
+  figure grows by the space the legend needs, so the plot frame keeps its size
+  (`keep_frame=False` keeps the figure size and shrinks the frame instead).
+
+- `examples/sensor_plot_restyle.ipynb`: restyling a pickled sensor population
+  plot - legend, line colours, axis labels and their size, legend outside.
+
+- `cross_talk.unpickle_cross_talk(..., return_fig=True)` returns the figure as
+  well, first: `(fig, x, y, yerr)`.
 
 - `calculate_and_save_timestamp_differences_full_sensor_alt_clean`: the
   full-sensor reduction with the offset search made independent of the window
@@ -207,10 +234,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `apply_hot_pixel_mask`, and the current names of the pickled figures). Their
   saved outputs are from the old runs.
 
-- `calc_diff.calculate_differences` and `calculate_differences_1v1` find the
-  pairs with a vectorized moving window (`numpy.searchsorted`) instead of a
-  Python loop: the same differences in the same order, about 14 times faster
-  on real data. They now return float64 arrays rather than lists;
+- **Breaking:** `calc_diff.calculate_differences` and
+  `calculate_differences_1v1` find the pairs with a vectorized moving window
+  (`numpy.searchsorted`) instead of a Python loop: the same differences in the
+  same order, about 14 times faster on real data. They now return float64
+  arrays rather than lists;
   `cycle_length` is accepted and ignored, as before.
 
 - The single-board functions (`calculate_and_save_timestamp_differences` and
@@ -219,9 +247,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rewriting one growing file per data file (twenty times the cost). The
   combined file no longer carries the `__index_level_0__` column pandas added.
 
-- Library functions raise instead of calling `sys.exit()`: `FileExistsError`
-  when a result exists and `rewrite=False`, `ValueError` for an unknown
-  firmware version. In Jupyter, `sys.exit()` raised `SystemExit`.
+- **Breaking:** library functions raise instead of calling `sys.exit()`:
+  `FileExistsError` when a result exists and `rewrite=False`, `ValueError` for
+  an unknown firmware version. In Jupyter, `sys.exit()` raised `SystemExit`.
 
 - Hot-pixel masks and calibration files are found by their exact names
   (`mask_<db>_<mb>.txt`, `TDC_<db>_<mb>_<fw>.csv`, `Offset_<db>_<mb>_<fw>.npy`),
@@ -270,6 +298,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   maintained full-sensor path.
 
 ### Fixed
+
+- `unpickle_cross_talk` raised a NameError on a plot without error bars; it
+  now returns zeros for `yerr`.
 
 - Re-running a single-board reduction after an interrupted run counted the
   data of the interrupted run twice, even with `rewrite=True`: the numbered
@@ -371,9 +402,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- `calculate_and_save_timestamp_differences_full_sensor_alt`, with the private
-  helpers only it used (`_timeline_segments`, `_peak_significance`,
-  `_refine_peak_position`). Use
+- **Breaking:** `calculate_and_save_timestamp_differences_full_sensor_alt`,
+  with the private helpers only it used (`_timeline_segments`,
+  `_peak_significance`, `_refine_peak_position`). Use
   `calculate_and_save_timestamp_differences_full_sensor_alt_clean`.
 - `docs/daplis.functions.plot_tmsp.rst` and `docs/modules.rst`, stale API
   pages.
@@ -826,7 +857,8 @@ the start of the function call and before the inital data unpacking.
 - Unused masks in "params/masks/old".
 - Test leftovers in "tests/test_data/results".
 
-[Unreleased]: https://github.com/rngKomorebi/daplis/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/rngKomorebi/daplis/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/rngKomorebi/daplis/compare/v1.5.0...v2.0.0
 [1.5.0]: https://github.com/rngKomorebi/daplis/compare/v1.4.5...v1.5.0
 [1.4.5]: https://github.com/rngKomorebi/daplis/compare/v1.4.4...v1.4.5
 [1.4.4]: https://github.com/rngKomorebi/daplis/compare/v1.4.3...v1.4.4

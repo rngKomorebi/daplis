@@ -2530,10 +2530,12 @@ def fit_with_gaussian_lmfit_with_stats(
 
 
 def unpickle_fit(fit_pickle_file: str) -> tuple:
-    """Unpickle a saved figure and return plot data.
+    """Unpickle a saved figure and return it with its plot data.
 
     Load a pickled figure, extract and return the histogram and fit
-    data.
+    data. The figure comes back exactly as it was saved, with every
+    element editable (see 'utils.load_figure'); 'utils.restyle_figure'
+    changes font sizes and line widths without replotting.
 
     .. warning::
         Loading a pickle runs whatever code it holds. Open only the
@@ -2563,13 +2565,8 @@ def unpickle_fit(fit_pickle_file: str) -> tuple:
         If the specified pickle file does not exist, a FileNotFoundError
         is raised and an error message is printed.
     """
-    try:
-        with open(fit_pickle_file, "rb") as f:
-            fig = pickle.load(f)
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Pickled plot '{fit_pickle_file}' was not found"
-        ) from exc
+    # The figure comes back as saved, every element editable
+    fig = utils.load_figure(fit_pickle_file)
 
     # Pack the data into a dictionary, first is the histogram, others
     # are the fits

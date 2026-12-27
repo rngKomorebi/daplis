@@ -4496,11 +4496,13 @@ def collect_and_plot_timestamp_differences_full_sensor(
     return fig
 
 
-def unpickle_plot(delta_t_pickle_file: str) -> dict:
-    """Unpickle a saved figure and return plot data.
+def unpickle_plot(delta_t_pickle_file: str) -> tuple:
+    """Unpickle a saved figure and return it with its plot data.
 
     Load a pickled figure, extract and return the data for each subplot
-    found.
+    found. The figure comes back exactly as it was saved, with every
+    element editable (see 'utils.load_figure'); 'utils.restyle_figure'
+    changes font sizes and line widths without replotting.
 
     .. warning::
         Loading a pickle runs whatever code it holds. Open only the
@@ -4528,14 +4530,8 @@ def unpickle_plot(delta_t_pickle_file: str) -> dict:
         If the specified pickle file does not exist, a FileNotFoundError
         is raised and an error message is printed.
     """
-    # Unpickle the plot from '.pkl' file
-    try:
-        with open(delta_t_pickle_file, "rb") as f:
-            fig = pickle.load(f)
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Pickled plot '{delta_t_pickle_file}' was not found"
-        ) from exc
+    # The figure comes back as saved, every element editable
+    fig = utils.load_figure(delta_t_pickle_file)
 
     # Go over the axes, if there are any
     plot_data = {}
